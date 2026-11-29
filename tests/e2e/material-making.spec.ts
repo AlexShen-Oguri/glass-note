@@ -1,6 +1,7 @@
 import {test, expect, type Page} from '@playwright/test';
+import {bottles} from '../../src/content/bottles';
 import {catalogue} from '../../src/content/catalogue';
-import {createSession, recipeSnapshot, updateSession} from '../../src/domain/making';
+import {createSession, recipeSnapshot, rowId, updateSession} from '../../src/domain/making';
 import {emptyMakingState} from '../../src/domain/making/types';
 
 const versionId='scotch-and-soda-batch-f';
@@ -141,6 +142,60 @@ test('opening a version resumes its unfinished legacy snapshot and repeats its s
   expect(repeated.recipe.ingredientNames['scotch-whisky'].en).toBe('Saved raw Scotch whisky');
 });
 
+test('a restored legacy batch reports stock from its exact saved material rules', async ({page}) => {
+  const recipe = recipeSnapshot(catalogue, 'daiquiri-iba')!;
+  const session = createSession(recipe, 'legacy-daiquiri-stock', now);
+  await page.addInitScript(making => {
+    localStorage.setItem('glass-notes.preferences', JSON.stringify({locale:'en',motionPaused:true}));
+    localStorage.setItem('glass-notes.pantry.v1', JSON.stringify({ingredientIds:['rum'],brandsByIngredient:{}}));
+    localStorage.setItem('glass-notes.making.v1', JSON.stringify(making));
+  }, {...emptyMakingState(), schemaVersion:1, sessions:[session], stock:[{ingredientId:'rum',amount:1000,unit:'ml'}]});
+
+  await openMaking(page, '/make?session=legacy-daiquiri-stock');
+  const rum = page.getByRole('checkbox', {name:'White Cuban rum',exact:true});
+  await expect(rum).toContainText('Missing from cabinet');
+});
+
+test('the cabinet does not assign a removed bottle’s quantity to another bottle', async ({page}) => {
+  await page.addInitScript(making => {
+    localStorage.setItem('glass-notes.preferences', JSON.stringify({locale:'en',motionPaused:true}));
+    localStorage.setItem('glass-notes.owned-bottles.v1', JSON.stringify({schemaVersion:1,ids:['bombay-sapphire-london-dry']}));
+    localStorage.setItem('glass-notes.making.v1', JSON.stringify(making));
+  }, {...emptyMakingState(), stock:[{ingredientId:'gin',bottleId:'tanqueray-london-dry',amount:450,unit:'ml'}]});
+
+  await page.goto('/pantry?tab=drinks');
+  const onHand = page.getByRole('heading', {name:'On hand',exact:true}).locator('..');
+  await expect(onHand.getByText('Bombay Sapphire London dry gin', {exact:true})).toBeVisible({timeout:test.info().timeout});
+  await expect(onHand.getByText('Quantity unknown', {exact:true})).toBeVisible();
+  await expect(onHand.getByText('450 ml', {exact:true})).toHaveCount(0);
+});
+
+test('a single remaining compatible bottle can replace the unavailable saved supply', async ({page}) => {
+  const recipe = recipeSnapshot(catalogue, 'negroni-iba')!;
+  const previous = 'tanqueray-london-dry';
+  const replacement = 'bombay-sapphire-london-dry';
+  const pantry = {ingredientIds:[],brandsByIngredient:{}};
+  const initialMaking = {...emptyMakingState(),stock:[{ingredientId:'gin',bottleId:previous,amount:150,unit:'ml' as const}]};
+  const session = createSession(recipe,'replace-removed-bottle',now,{catalogue,pantry,bottles,ownedBottleIds:[previous],making:initialMaking});
+  const ginRow = rowId(recipe,recipe.version.ingredients.findIndex(row=>row.ingredientId==='gin'));
+  expect(session.materialBindings?.[ginRow]?.bottleId).toBe(previous);
+  await page.addInitScript(({making,ownedId}) => {
+    localStorage.setItem('glass-notes.preferences', JSON.stringify({locale:'en',motionPaused:true}));
+    localStorage.setItem('glass-notes.owned-bottles.v1', JSON.stringify({schemaVersion:1,ids:[ownedId]}));
+    localStorage.setItem('glass-notes.making.v1', JSON.stringify(making));
+  }, {ownedId:replacement,making:{...initialMaking,sessions:[session],stock:[{ingredientId:'gin',bottleId:replacement,amount:150,unit:'ml'}]}});
+
+  await openMaking(page,'/make?session=replace-removed-bottle');
+  const gin = page.getByRole('checkbox',{name:'Gin',exact:true});
+  await expect(gin).toContainText('Missing from cabinet');
+  const chooser = page.getByRole('button',{name:'Choose supply for Gin',exact:true});
+  await expect(chooser).toBeVisible();
+  await chooser.click();
+  await page.getByRole('button',{name:'Use Bombay Sapphire London dry gin',exact:true}).click();
+  await expect.poll(()=>page.evaluate(id=>JSON.parse(localStorage.getItem('glass-notes.making.v1')!).sessions[0].materialBindings[id].bottleId,ginRow)).toBe(replacement);
+  await expect(gin).toContainText('Recorded in cabinet');
+});
+
 test('a removed source version resumes its saved servings without migrating on navigation',async({page})=>{
   const recipe=recipeSnapshot(catalogue,versionId)!;
   recipe.version.id='retired-saved-version';recipe.version.servings=2;
@@ -179,4 +234,50 @@ test('repeating a completed batch retains frozen source labels and exact supply 
   expect(repeated.materialBindings['scotch-and-soda-batch-f:0']).toEqual({ingredientId:'scotch-whisky'});
   await expect(page.getByText('Original recipe: Saved source Scotch whisky',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:/Choose supply for/})).toHaveCount(0);
+});
+
+test('an active making session keeps its saved servings, step, checks and melting water',async({page})=>{
+  const recipe=recipeSnapshot(catalogue,'negroni-iba')!;
+  const session=updateSession(createSession(recipe,'servings-progress',now),{
+    stepIndex:1,checkedRows:['negroni-iba:0'],
+    assumptions:{volumeMl:{'negroni-iba:0':30},abv:{},dilutionMl:20,bottleIds:{}},
+  },now);
+  await page.addInitScript(state=>{
+    if(sessionStorage.getItem('historical-making-fixture'))return;
+    sessionStorage.setItem('historical-making-fixture','true');
+    localStorage.setItem('glass-notes.preferences',JSON.stringify({locale:'en',motionPaused:true}));
+    localStorage.setItem('glass-notes.making.v1',JSON.stringify(state));
+  },{...emptyMakingState(),sessions:[session]});
+  await openMaking(page,'/make?session=servings-progress');
+  const servings=page.getByText(/^Current servings: 1/);
+  await expect(servings).toBeVisible();
+  await expect(page.getByRole('button',{name:/^[+−] Servings$/})).toHaveCount(0);
+  await page.reload();
+  await expect(servings).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow','2');
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('glass-notes.making.v1')!).sessions[0])).toMatchObject({
+    id:session.id,servings:1,stepIndex:1,checkedRows:['negroni-iba:0'],assumptions:session.assumptions,
+  });
+});
+
+test('changing language keeps the saved step axis in a historical session',async({page})=>{
+  const recipe=recipeSnapshot(catalogue,'negroni-iba')!;
+  recipe.version.steps={...recipe.version.steps,en:['Mix the batch.','Strain the batch.','Garnish the batch.'],zh:['混合。']};
+  const session=updateSession(createSession(recipe,'partial-translation',now),{stepIndex:1},now);
+  await page.addInitScript(state=>{
+    localStorage.setItem('glass-notes.preferences',JSON.stringify({locale:'en',motionPaused:true}));
+    localStorage.setItem('glass-notes.making.v1',JSON.stringify(state));
+  },{...emptyMakingState(),sessions:[session]});
+  await page.goto('/make?session=partial-translation');
+  const step=page.getByTestId('making-step-instruction');
+  await expect(step).toHaveText('Strain the batch.');
+  await page.getByRole('button',{name:'Language',exact:true}).click();
+  await page.getByRole('button',{name:/中文/}).click();
+  await expect(step).toHaveText('Strain the batch.');
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuemax','3');
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow','2');
+  const actions=page.getByTestId('making-step-actions');
+  await actions.getByRole('button',{name:'下一步',exact:true}).click();
+  await expect(step).toHaveText('Garnish the batch.');
+  await expect(actions.getByRole('button',{name:'完成',exact:true})).toBeEnabled();
 });

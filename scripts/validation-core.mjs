@@ -10,7 +10,7 @@ import {
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const SNAPSHOT_PROFILE = 'app-validation-v4';
+const SNAPSHOT_PROFILE = 'app-validation-v5';
 const SNAPSHOT_ALGORITHM = 'sha256';
 const INCLUDED_DIRECTORIES = ['src', 'scripts', 'assets', 'public', 'research', 'tests'];
 const INCLUDED_ROOT_FILES = [
@@ -22,7 +22,7 @@ const INCLUDED_ROOT_FILES = [
   'playwright.config.ts',
   '.npmrc',
 ];
-const OPTIONAL_CONFIG_PATTERN = /^(?:app|babel|metro)\.config\.(?:cjs|cts|js|json|mjs|mts|ts)$/i;
+const OPTIONAL_CONFIG_PATTERN = /^(?:(?:app|babel|eslint|metro)\.config\.(?:cjs|cts|js|json|mjs|mts|ts)|eslint-suppressions\.json)$/i;
 const GENERATED_DIRECTORIES = new Set(['public/brand', 'src-tauri/icons']);
 // Git omits public/ in a fresh checkout when it contains only ignored brand
 // outputs. Its presence is optional; any maintained children are still hashed.
@@ -33,7 +33,7 @@ const EXCLUDED_DIRECTORY_NAMES = new Set([
   '.git',
   'node_modules',
 ]);
-const REQUIRED_VALIDATION_STEPS = ['typecheck', 'test', 'web', 'browser'];
+const REQUIRED_VALIDATION_STEPS = ['typecheck', 'lint', 'test', 'web', 'browser'];
 const REPORT_STATUSES = new Set([
   'running',
   'passed',

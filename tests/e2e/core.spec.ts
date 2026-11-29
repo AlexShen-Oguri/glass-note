@@ -37,24 +37,53 @@ async function fillRecipe(page: Page, title: string) {
   await page.getByRole('textbox', {name: 'Notes', exact: true}).fill('Browser acceptance record');
 }
 
-test('utility pages defer the glass GPU stage and later navigation preserves it', async ({page}) => {
-  await page.goto('/my-recipes');
-  await expect(page.getByRole('heading', {name: 'My recipes', exact: true})).toBeVisible();
-  await expect(page.locator('.glass-stage-canvas')).toHaveCount(0);
-  await page.getByRole('link', {name: 'Home', exact: true}).click();
-  await expect(page).toHaveURL(/\/$/);
-  await page.waitForFunction(() => document.querySelector<HTMLCanvasElement>('.glass-stage-canvas')?.style.opacity === '1');
-  const stage = await page.locator('.glass-stage-canvas').elementHandle();
-  expect(stage).not.toBeNull();
-  await page.getByRole('link', {name: 'My notes', exact: true}).click();
-  await expect(page).toHaveURL(/\/my$/);
-  // Finish the incoming presentation before requesting the return handoff.
-  await expect(page.getByRole('heading', {name: 'My notes', exact: true}).locator('[data-motion-part="title-line"]')).toHaveCSS('opacity', '1');
-  await expect(page.locator('.glass-stage-canvas')).toHaveCount(1);
-  expect(await stage!.evaluate(canvas => canvas.isConnected)).toBe(true);
-  await page.getByRole('link', {name: 'Home', exact: true}).click();
-  await expect(page).toHaveURL(/\/$/);
-  expect(await stage!.evaluate(canvas => canvas.isConnected)).toBe(true);
+test('no product route creates a canvas during navigation or a guided reveal', async ({page}) => {
+  await page.addInitScript(() => {
+    const surfaces: string[]=[];
+    Object.assign(window,{__glassNotesSurfaces:surfaces});
+    const create=Document.prototype.createElement;
+    Document.prototype.createElement=function(this:Document,name: string,options?: ElementCreationOptions){
+      if(name.toLowerCase()==='canvas')surfaces.push(location.pathname);
+      return create.call(this,name,options);
+    };
+    const createNS=Document.prototype.createElementNS;
+    Document.prototype.createElementNS=function(this:Document,namespace: string|null,name: string,options?: string|ElementCreationOptions){
+      if(name.toLowerCase()==='canvas')surfaces.push(location.pathname);
+      return createNS.call(this,namespace,name,options);
+    } as typeof createNS;
+  });
+  const assertNoCanvas=async()=>{
+    await expect(page.locator('canvas')).toHaveCount(0);
+    expect(await page.evaluate(()=>Reflect.get(window,'__glassNotesSurfaces'))).toEqual([]);
+  };
+  const paths=['/','/backup','/bottles','/cocktails/negroni','/customize','/discover','/favorites','/find','/help',
+    '/ingredients','/ingredients/gin','/lab','/make','/make?version=negroni-iba','/my-recipes','/my','/order','/pantry',
+    '/professional','/taste','/topics'];
+  for(const path of paths) {
+    expect((await page.goto(path))?.status(),path).toBe(200);
+    await expect(page.getByTestId('night-toolbar')).toBeVisible();
+    await assertNoCanvas();
+  }
+  await page.goto('/');
+  await page.getByRole('button',{name:'Find my glass',exact:true}).click();
+  await expect(page).toHaveURL(/\/customize$/);
+  await expect(page.locator('[data-motion-title-departure]')).toHaveCount(0);
+  await page.getByRole('button',{name:/01.*Have a drink/}).click();
+  await expect(page.getByTestId('guided-match')).toBeVisible();
+  await expect(page.locator('[data-motion-title-departure]')).toHaveCount(0);
+  for(let step=1;step<4;step++){
+    await page.getByRole('button',{name:'Continue →',exact:true}).click();
+    await expect(page.locator('[data-motion-progress]')).toHaveText(new RegExp(`^0${step+1} / 04`));
+    await expect(page.locator('[data-motion-part="title-line"]:visible')).toHaveCSS('opacity','1');
+  }
+  const reveal=page.getByTestId('guided-step-actions').getByRole('button').last();
+  await reveal.click();
+  await expect(page.locator('[data-reveal-phase="complete"]')).toBeVisible({timeout:8500});
+  await assertNoCanvas();
+  await page.locator('a:has([data-guided-result-photo])').first().click();
+  await expect(page).toHaveURL(/\/cocktails\//);
+  await expect(page.locator('[data-motion-photo-relay],[data-motion-photo-gate]')).toHaveCount(0,{timeout:6500});
+  await assertNoCanvas();
 });
 
 test('recipe persists across reload and survives a real backup download and restore', async ({page, browser}) => {
@@ -73,6 +102,9 @@ test('recipe persists across reload and survives a real backup download and rest
   await page.getByRole('button', {name: 'Choose photo', exact: true}).click();
   await (await photoChooser).setFiles({name: 'acceptance-photo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64')});
   await expect(page.getByRole('button', {name: 'Remove photo', exact: true})).toBeVisible();
+  const descriptionBox = await page.getByRole('textbox', {name: 'Description', exact: true}).boundingBox();
+  const photoBox = await page.getByTestId('private-recipe-photo-field').boundingBox();
+  expect(photoBox!.y).toBeGreaterThanOrEqual(descriptionBox!.y + descriptionBox!.height);
   await page.getByRole('button', {name: 'Save recipe', exact: true}).click();
   await expect(page).toHaveURL(/[?&]id=/);
   await page.reload();
@@ -166,14 +198,15 @@ test('returning from recipe actions keeps the live photo attached to its scroll 
     await expect(photo.locator('img')).toBeVisible();
     await expect(photo).toHaveCSS('opacity', '1');
     await expect(page.getByRole('heading', {name: 'Negroni', exact: true}).locator('[data-motion-part="title-line"]')).toHaveCSS('opacity', '1');
-    await page.getByRole('link', {name: action}).click();
+    const section = action.source === '^Gin ↗$' ? page : page.getByTestId('recipe-primary-actions');
+    await section.getByRole('link', {name: action}).click();
     await expect(page).not.toHaveURL(/\/cocktails\//);
     await page.goBack();
     await expect(page).toHaveURL(/\/cocktails\/negroni$/);
     await expect(page.getByRole('heading', {name: 'Negroni', exact: true})).toBeVisible();
     // A five-second fallback must not mask a wrongly captured incoming photo.
     await expect(photo).toHaveCSS('opacity', '1', {timeout: 1000});
-    await expect(page.locator('canvas[data-motion-photo-relay],[data-motion-photo-gate]')).toHaveCount(0, {timeout: 1000});
+    await expect(page.locator('[data-motion-photo-relay],[data-motion-photo-gate]')).toHaveCount(0, {timeout: 1000});
     await photo.evaluate(node => {
       for (let parent = node.parentElement; parent; parent = parent.parentElement) {
         if (parent.scrollHeight > parent.clientHeight && /auto|scroll/.test(getComputedStyle(parent).overflowY)) {
@@ -182,7 +215,7 @@ test('returning from recipe actions keeps the live photo attached to its scroll 
         }
       }
     });
-    await expect(page.locator('canvas[data-motion-photo-relay],[data-motion-photo-gate]')).toHaveCount(0);
+    await expect(page.locator('[data-motion-photo-relay],[data-motion-photo-gate]')).toHaveCount(0);
     await expect(photo).toHaveCSS('opacity', '1');
   }
 });
@@ -218,7 +251,7 @@ test('cabinet plans a two-material purchase with exact source links without chan
   await page.getByRole('button', {name: 'Back', exact: true}).click();
   await expect(page).toHaveURL(/\/pantry\?tab=planning$/);
   await expect(planning).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('canvas[data-motion-photo-relay],[data-motion-photo-gate]')).toHaveCount(0, {timeout: 1000});
+  await expect(page.locator('[data-motion-photo-relay],[data-motion-photo-gate]')).toHaveCount(0, {timeout: 1000});
   await expect(plan).toBeVisible();
   await page.getByRole('button', {name: 'My ingredients', exact: true}).click();
   await expect(page.getByRole('heading', {name: 'Ingredients · 1', exact: true})).toBeVisible();

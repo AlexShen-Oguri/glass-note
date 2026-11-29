@@ -2,6 +2,7 @@ import type {Locale} from '../domain/contracts';
 
 type EightLocales=readonly [string,string,string,string,string,string,string,string];
 const text={
+  abv:['ABV','酒精度','Degré d’alcool','Alkoholgehalt','Graduación','알코올 도수','アルコール度数','Gradazione'],
   title:['Alcohol & serving style','酒精度与饮用分类','Alcool et style de service','Alkohol und Trinkstil','Alcohol y estilo de servicio','도수와 음용 분류','アルコール度数と飲用分類','Alcol e stile di servizio'],
   details:['Calculation & assumptions','计算与假设','Calcul et hypothèses','Berechnung und Annahmen','Cálculo y supuestos','계산과 가정','計算と仮定','Calcolo e ipotesi'],
   beforeIce:['Before ice dilution','融冰前','Avant dilution par la glace','Vor der Eisverdünnung','Antes de diluir con hielo','얼음 희석 전','氷の希釈前','Prima della diluizione del ghiaccio'],
@@ -40,7 +41,7 @@ const text={
   noBottles:['No matching bottle.','没有匹配瓶款。','Aucune bouteille correspondante.','Keine passende Flasche.','Ninguna botella coincide.','일치하는 보틀이 없습니다.','該当するボトルがありません。','Nessuna bottiglia corrispondente.'],
   apply:['Apply assumptions','应用假设','Appliquer les hypothèses','Annahmen anwenden','Aplicar supuestos','가정 적용','仮定を適用','Applica ipotesi'],
   reset:['Reset reference','重置参考','Réinitialiser la référence','Referenz zurücksetzen','Restablecer referencia','참고값 재설정','参考値に戻す','Ripristina riferimento'],
-  saving:['Saving…','保存中…','Enregistrement…','Wird gespeichert…','Guardando…','저장 중…','保存中…','Salvataggio…'],
+  saving:['Saving assumptions…','正在保存假设…','Enregistrement des hypothèses…','Annahmen werden gespeichert…','Guardando supuestos…','가정 저장 중…','仮定を保存中…','Salvataggio delle ipotesi…'],
   saved:['Assumptions saved for this batch.','本批次假设已保存。','Hypothèses enregistrées pour ce lot.','Annahmen für diese Charge gespeichert.','Supuestos guardados para este lote.','이 배치의 가정이 저장되었습니다.','このバッチの仮定を保存しました。','Ipotesi salvate per questo lotto.'],
   saveError:['Assumptions were not saved. Your draft remains here; use Retry in the save notice above.','假设未保存，草稿仍保留，请使用上方保存提示中的「重试」。','Hypothèses non enregistrées. Le brouillon est conservé ; utilisez Réessayer dans l’avis ci-dessus.','Annahmen nicht gespeichert. Der Entwurf bleibt erhalten; im Speicherhinweis oben erneut versuchen.','No se guardaron los supuestos. El borrador se conserva; usa Reintentar en el aviso superior.','가정이 저장되지 않았습니다. 초안은 유지됩니다. 위 저장 알림의 다시 시도를 누르세요.','仮定は保存されていません。下書きは残っています。上の保存通知から再試行してください。','Ipotesi non salvate. La bozza resta qui; usa Riprova nell’avviso di salvataggio sopra.'],
   invalid:['Enter a valid volume from 0 to 1,000,000 ml and strength from 0 to 100%, or reset the reference.','请输入 0–1,000,000 ml 的有效体积及 0–100% 的酒度，或重置参考。','Saisissez un volume de 0 à 1 000 000 ml et un degré de 0 à 100 %, ou réinitialisez.','Gültige Menge von 0 bis 1.000.000 ml und Gehalt von 0 bis 100 % eingeben oder Referenz zurücksetzen.','Introduce un volumen de 0 a 1.000.000 ml y graduación de 0 a 100 %, o restablece la referencia.','용량은 0~1,000,000 ml, 도수는 0~100%를 입력하거나 참고값을 재설정하세요.','体積は0～1,000,000 ml、度数は0～100%で入力するか、参考値に戻してください。','Inserisci volume tra 0 e 1.000.000 ml e gradazione tra 0 e 100%, o ripristina il riferimento.'],

@@ -40,7 +40,7 @@ function SignalRow({signal,state,locale,disabled,onEvidence}:{signal:{key:string
   const stage=tm(locale,signal.supportCount<3?'profileEarly':'profileRecurring');
   return <View style={s.profileSignal}>
     <Pressable accessibilityRole="button" accessibilityLabel={`${signal.label} · ${support} · ${stage}`} accessibilityState={{expanded}} onPress={()=>setExpanded(value=>!value)} style={({pressed})=>[s.profileSignalButton,pressed&&s.pressed]}>
-      <View style={s.grow}><Text style={s.profileSignalTitle}>{signal.label}</Text><Text style={s.muted}>{support} · {stage}</Text></View>
+      <View style={s.grow}><Text style={s.profileSignalTitle}>{signal.label}</Text><Text style={s.signalMeta}>{support} · {stage}</Text></View>
       <Text style={s.link}>{tm(locale,'profileEvidence')}</Text>
     </Pressable>
     {expanded?<View style={s.profileEvidence}>{signal.feedbackIds.map(id=>{

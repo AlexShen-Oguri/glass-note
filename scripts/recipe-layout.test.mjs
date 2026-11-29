@@ -10,27 +10,48 @@ const nodes = [];
 function visit(node) { nodes.push(node); ts.forEachChild(node, visit); }
 visit(source);
 const styles = nodes.find(node => ts.isVariableDeclaration(node) && node.name.getText(source) === 'styles').initializer.arguments[0];
-const style = name => Object.fromEntries(styles.properties
-  .find(node => node.name.getText(source) === name).initializer.properties
-  .map(node => [node.name.getText(source), node.initializer.getText(source)]));
+const style = name => {
+  const raw = styles.properties.find(node => node.name.getText(source) === name)?.initializer;
+  assert.ok(raw, name);
+  const object = ts.isAsExpression(raw) ? raw.expression : raw;
+  return Object.fromEntries(object.properties.map(node => [node.name.getText(source), node.initializer.getText(source)]));
+};
+const styleOf = node => node.attributes.properties
+  .find(attribute => attribute.name?.getText(source) === 'style')?.initializer?.expression?.getText(source);
 
-// Structural guards complement the real Chromium/WebKit geometry checks.
-test('recipe sections divide width on desktop but keep natural height when stacked', () => {
-  assert.equal(style('section').flexBasis, '0');
-  assert.equal(style('section').flexGrow, '1');
-  assert.equal(style('section').flex, undefined, 'avoid a shorthand overriding compact longhands');
-  assert.deepEqual(style('sectionCompact'), {flexGrow: '0', flexShrink: '0', flexBasis: "'auto'"});
-  assert.equal(style('recipeGridCompact').alignItems, "'stretch'");
-  assert.equal(style('recipeGridCompact').flexDirection, "'column'");
+// Structural guards complement the real Chromium geometry checks.
+test('both recipe sections retain natural height in the editorial reading column', () => {
+  const section = style('section');
+  for (const property of ['flex','flexBasis','flexGrow','flexShrink','height']) assert.equal(section[property], undefined, property);
+  const grid = style('recipeGrid');
+  assert.equal(grid.alignItems, "'stretch'");
+  assert.notEqual(grid.flexDirection, "'row'");
+  assert.ok(Number(grid.gap) > 0);
+
+  const gridTag = nodes.find(node => ts.isJsxOpeningElement(node) && styleOf(node) === 'styles.recipeGrid');
+  assert.ok(gridTag);
+  const sections = gridTag.parent.children.filter(ts.isJsxElement).map(node => node.openingElement);
+  assert.deepEqual(sections.map(tag => tag.tagName.getText(source)), ['DetailSection','DetailSection']);
+  assert.match(sections[0].getText(source), /'ingredients'/);
+  assert.match(sections[1].getText(source), /'method'/);
+  const component = nodes.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'DetailSection');
+  assert.match(component.getText(source), /style=\{styles\.section\}/);
 });
 
-test('both recipe sections receive the same responsive mode as their grid', () => {
-  const sections = nodes.filter(node => ts.isJsxOpeningElement(node) && node.tagName.getText(source) === 'DetailSection');
-  assert.equal(sections.length, 2);
-  for (const section of sections) {
-    const compact = section.attributes.properties.find(node => node.name?.getText(source) === 'compact');
-    assert.equal(compact?.initializer?.expression?.getText(source), 'compact');
-  }
-  const component = nodes.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'DetailSection');
-  assert.match(component.getText(source), /styles\.section, compact && styles\.sectionCompact/);
+test('the desktop spread becomes an intro, photo and reading column in phone document order', () => {
+  const spread = style('spread');
+  assert.equal(spread.display, "'grid'");
+  assert.match(spread.gridTemplateColumns, /^'minmax\(0,1fr\) minmax\(0,\d+%\)'$/);
+  assert.equal(style('photoColumn').gridColumn, '2');
+  assert.equal(style('photoColumn').gridRow, "'1 / span 2'");
+  assert.equal(style('photoColumnCompact').height, "'auto'");
+
+  const spreadTag = nodes.find(node => ts.isJsxOpeningElement(node) && styleOf(node)?.includes('styles.spread'));
+  assert.ok(spreadTag);
+  assert.match(styleOf(spreadTag), /^!compact\s*&&\s*styles\.spread$/);
+  const children = spreadTag.parent.children.filter(ts.isJsxElement).map(node => styleOf(node.openingElement));
+  assert.equal(children.length, 3);
+  assert.equal(children[0], 'styles.intro');
+  assert.match(children[1], /styles\.photoColumn,\s*compact\s*&&\s*styles\.photoColumnCompact/);
+  assert.equal(children[2], 'styles.recipeText');
 });

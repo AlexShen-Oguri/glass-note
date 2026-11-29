@@ -160,12 +160,12 @@ const text = {
   bottleAbv: [
     "Bottle ABV",
     "瓶款酒精度",
-    "ABV de la bouteille",
+    "Degré d’alcool de la bouteille",
     "Alkoholgehalt der Flasche",
     "Graduación de la botella",
     "보틀 알코올 도수",
     "ボトルのアルコール度数",
-    "ABV della bottiglia",
+    "Gradazione della bottiglia",
   ],
   bottleSource: [
     "Bottle source",
@@ -870,12 +870,12 @@ const text = {
   abvTitle: [
     "ABV estimate",
     "酒精度估算",
-    "Estimation de l’ABV",
+    "Estimation du degré d’alcool",
     "Alkoholgehalt-Schätzung",
     "Estimación de graduación",
     "알코올 도수 추정",
     "アルコール度数の推定",
-    "Stima dell’ABV",
+    "Stima della gradazione",
   ],
   abvIntro: [
     "Shown only after every participating liquid has an explicit volume and ABV, including dilution assumptions. This is an estimate, not a measurement.",
@@ -900,12 +900,12 @@ const text = {
   abvPercent: [
     "ABV (%)",
     "酒精度（%）",
-    "ABV (%)",
+    "Degré d’alcool (%)",
     "Alkoholgehalt (%)",
     "Graduación (%)",
     "도수(%)",
     "アルコール度数（%）",
-    "ABV (%)",
+    "Gradazione (%)",
   ],
   dilution: [
     "Additional dilution",
@@ -970,12 +970,12 @@ const text = {
   estimateIncomplete: [
     "ABV estimate incomplete: enter a volume and ABV for every participating liquid; unknown values are not treated as zero.",
     "酒精度估算不完整：请为每项参与液体输入体积和酒精度；未知值不会按 0 处理。",
-    "Estimation de l’ABV incomplète : saisissez un volume et un ABV pour chaque liquide participant ; les valeurs inconnues ne sont pas traitées comme zéro.",
+    "Estimation du degré d’alcool incomplète : saisissez le volume et le degré d’alcool de chaque liquide. Les valeurs inconnues ne sont pas traitées comme zéro.",
     "Alkoholgehalt-Schätzung unvollständig: Gib für jede beteiligte Flüssigkeit Volumen und Alkoholgehalt ein; unbekannte Werte werden nicht als null behandelt.",
     "Estimación incompleta: introduce un volumen y una graduación para cada líquido participante; los valores desconocidos no se tratan como cero.",
     "도수 추정이 완료되지 않았습니다. 참여하는 각 액체의 부피와 도수를 입력하세요. 알 수 없는 값은 0으로 처리하지 않습니다.",
     "アルコール度数の推定が未完了です。参加する各液体の体積と度数を入力してください。不明な値を0として扱いません。",
-    "Stima dell’ABV incompleta: inserisci volume e ABV per ogni liquido partecipante; i valori sconosciuti non vengono trattati come zero.",
+    "Stima della gradazione incompleta: inserisci volume e gradazione di ogni liquido. I valori sconosciuti non vengono trattati come zero.",
   ],
   estimatedAbv: [
     "Estimated ABV: {abv}%",

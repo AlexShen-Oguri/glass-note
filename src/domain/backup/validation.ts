@@ -4,7 +4,7 @@ import {validateTasteState} from '../taste';
 import {validateShoppingState} from '../shopping';
 import {validateMakingState} from '../making';
 import {validateFavoriteLists,type FavoriteList} from '../favorites';
-import type {Preferences} from '../../platform/preferences';
+import type {Preferences} from '../contracts';
 import {
   BACKUP_LIMIT,
   BACKUP_SECTIONS,

@@ -1,4 +1,4 @@
-import type {Preferences} from '../../platform/preferences';
+import type {Preferences} from '../contracts';
 import type {LabBackup} from '../lab/types';
 import type {PrivateRecipeBook} from '../private-recipes/types';
 import type {TasteState} from '../taste/types';

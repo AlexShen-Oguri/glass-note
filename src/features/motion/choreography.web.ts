@@ -13,6 +13,7 @@ export function beginHandoff(kind:RelayKind,direction:1|-1){
 }
 export function settleHandoff(){if(handoff)handoff.skipped=true;for(const entrance of running)entrance.timeline.progress(1);}
 export function releaseHandoff(){handoff=null;}
+export function hasPhotoHandoff(){return handoff?.kind==='photo';}
 
 /** Exact 4188 foreground score, applied before the incoming React paint. */
 export function relayEntrance(root:HTMLElement,onComplete?:()=>void,cardsOnly=false,localKind?:RelayKind){
@@ -43,7 +44,13 @@ export function relayEntrance(root:HTMLElement,onComplete?:()=>void,cardsOnly=fa
     if(photoDetails.length)entry.timeline.fromTo(photoDetails,{y:14*direction,opacity:.5},{y:0,opacity:1,duration:.48,stagger:.035,clearProps},.065);
   }
   running.add(entry);
-  if(current?.skipped)entry.timeline.progress(1);else entry.timeline.play();
+  if(current?.skipped)entry.timeline.progress(1);
+  else {
+    // Photo capture and the new route can span a frame without advancing GSAP's clock.
+    // Start the incoming score against the current clock so it keeps its first pose.
+    if(kind==='photo')gsap.ticker.tick();
+    entry.timeline.play();
+  }
   // All owners in one React commit see the same score; cold routes acknowledge
   // only after they actually mount, rather than an arbitrary frame timeout.
   if(current)queueMicrotask(()=>{if(handoff===current)releaseHandoff();});

@@ -7,7 +7,7 @@ import {catalogue} from '../../content/catalogue';
 import {favoriteCopy} from '../../i18n/favorites';
 import {favoriteListText} from '../../i18n/favorite-lists';
 import {useFavorites} from '../../platform/FavoritesProvider';
-import {colors} from '../../theme/tokens';
+import {colors, editorialPill} from '../../theme/tokens';
 import {useMotionEnabled} from '../motion';
 import {favoriteStyles as styles} from './favoritesStyles';
 import {createStableListId, isSuccessfulMutation, mutationMessage, nowIso} from './favoriteListHelpers';
@@ -27,7 +27,7 @@ function ModalFrame({visible, motionEnabled, onClose, children}: {visible: boole
   </MotionModal>;
 }
 
-export function AddToListButton({versionId, locale}: {versionId: string; locale: Locale}) {
+export function AddToListButton({versionId, locale, pill}: {versionId: string; locale: Locale; pill?: boolean}) {
   const favorites = useFavorites();
   const {lists, saving, hydrated, error} = favorites;
   const [open, setOpen] = useState(false);
@@ -131,8 +131,8 @@ export function AddToListButton({versionId, locale}: {versionId: string; locale:
 
   if (!sourceVersion) return null;
   return <>
-    <Pressable accessibilityRole="button" accessibilityLabel={favoriteListText(locale, 'addToList')} onPress={openPicker} style={({pressed}) => [styles.secondaryButton, pressed && {opacity: 0.68}]}>
-      <Text style={styles.secondaryButtonText}>{favoriteListText(locale, 'addToList')}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={favoriteListText(locale, 'addToList')} onPress={openPicker} style={({pressed}) => [pill ? editorialPill.button : styles.secondaryButton, pressed && {opacity: 0.68}]}>
+      <Text style={pill ? editorialPill.label : styles.secondaryButtonText}>{favoriteListText(locale, 'addToList')}</Text>
     </Pressable>
     <ModalFrame visible={open} motionEnabled={motionEnabled} onClose={handleClose}>
       <View style={styles.modalHeadingRow}>
@@ -160,11 +160,11 @@ export function AddToListButton({versionId, locale}: {versionId: string; locale:
           <Text style={styles.fieldLabel}>{favoriteListText(locale, 'nameLabel')}</Text>
           <TextInput accessibilityLabel={favoriteListText(locale, 'nameLabel')} value={pendingCreate?.name ?? name} onChangeText={setName} editable={!pendingCreate && !busy && !saving} placeholder={favoriteListText(locale, 'namePlaceholder')} placeholderTextColor={colors.muted} maxLength={100} autoFocus style={styles.nameInput} />
           {failedWrite === 'create' ? <Text style={styles.modalHint}>{favoriteListText(locale, 'saveFailed')}</Text> : null}
-          <View style={styles.modalActions}>
-            <Pressable accessibilityRole="button" disabled={!((pendingCreate?.name ?? name).trim()) || busy || mutationBlocked} onPress={failedWrite === 'create' ? () => void retryPendingWrite() : createAndAdd} style={[styles.primaryButton, (!((pendingCreate?.name ?? name).trim()) || busy || mutationBlocked) && {opacity: 0.5}]}>
+          <View testID="favorite-modal-actions" style={styles.modalActions}>
+            <Pressable accessibilityRole="button" disabled={!((pendingCreate?.name ?? name).trim()) || busy || mutationBlocked} onPress={failedWrite === 'create' ? () => void retryPendingWrite() : createAndAdd} style={[styles.primaryButton, styles.modalAction, (!((pendingCreate?.name ?? name).trim()) || busy || mutationBlocked) && {opacity: 0.5}]}>
               <Text style={styles.primaryButtonText}>{busy || saving ? favoriteListText(locale, 'saving') : pendingCreate ? favoriteListText(locale, 'retry') : favoriteListText(locale, 'createList')}</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" disabled={busy} onPress={() => setCreateOpen(false)} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{favoriteListText(locale, 'cancel')}</Text></Pressable>
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => setCreateOpen(false)} style={[styles.secondaryButton,styles.modalAction]}><Text style={styles.secondaryButtonText}>{favoriteListText(locale, 'cancel')}</Text></Pressable>
           </View>
         </View> : null}
         {pendingAdd && failedWrite === 'add' ? <Pressable accessibilityRole="button" disabled={busy || mutationBlocked} onPress={() => void retryPendingWrite()} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{favoriteListText(locale, 'retry')}</Text></Pressable> : null}

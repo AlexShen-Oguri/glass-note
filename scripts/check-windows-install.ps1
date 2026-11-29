@@ -1,7 +1,7 @@
 # Run only on a disposable Windows build runner; verifies replacement of a public release.
 param(
   [ValidatePattern('^v\d+\.\d+\.\d+$')]
-  [string]$BaselineTag = 'v1.0.0'
+  [string]$BaselineTag = 'v1.1.0'
 )
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_OS -ne 'Windows' -or $env:CI -ne 'true') {

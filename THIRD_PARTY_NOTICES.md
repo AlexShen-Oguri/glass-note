@@ -37,6 +37,13 @@ Forge retains these terms:
 
 Web motion uses [GSAP](https://gsap.com/) and [@gsap/react](https://github.com/greensock/react), under the [GSAP Standard License](https://gsap.com/standard-license/). The GSAP skills used for this implementation are maintained at [greensock/gsap-skills](https://github.com/greensock/gsap-skills) under MIT.
 
+## Fonts
+
+- **Bodoni Moda 2.005**, Owen Earl and the Bodoni Moda Project Authors. The offline WOFF2 files are derived from `BodoniModa[opsz,wght].ttf` and `BodoniModa-Italic[opsz,wght].ttf` in this [pinned Google Fonts revision](https://github.com/google/fonts/tree/634558fcbd9225a88591dec164f9fdb2716d0bf5/ofl/bodonimoda). To rebuild, place those two TTFs and the upstream `OFL.txt` in one directory and run `python3 scripts/subset-editorial-fonts.py --bodoni <directory>`. `fontTools.varLib.instancer` fixes `opsz` at 11 pt and retains the full 400–900 `wght` axis before WOFF2 encoding. No Reserved Font Name is declared after the copyright statement, so the CSS family name is retained. [SIL OFL 1.1](public/fonts/OFL-bodoni-moda.txt).
+- **Source Han Serif SC 2.003R**, Adobe. Regular and Heavy come from the `09_SourceHanSerifSC.zip` asset on the [Adobe release](https://github.com/adobe-fonts/source-han-serif/releases/tag/2.003R). The derived WOFF2 faces use the family name *Glass Notes Han Serif*, respecting Adobe's Reserved Font Name. [SIL OFL 1.1](public/fonts/OFL-source-han-serif.txt).
+
+The Chinese subsets cover the Han characters and CJK punctuation in the application and catalogue, plus basic Latin, digits, common punctuation and kana. Uncommon characters fall back to the system. To rebuild the subsets, unpack the official SC archive and run `python3 scripts/subset-editorial-fonts.py <extracted-directory>`. Both build modes can use Node's bundled Brotli encoder. Web and Tauri load the four checked-in fonts and stylesheet without an external request. The WOFF2 files total 1,488,808 bytes.
+
 ## Ingredient database
 
 The derived Open Food Facts ingredient dataset and its editorial overlays retain the database terms described in [ingredient notes](src/content/ingredients/README.md): ODbL 1.0 and the Database Contents License. Source revision and source record identifiers remain in the data. The upstream server-code licence retained in `research/ingredients/open-food-facts/openfoodfacts-server-LICENSE.txt` is not a substitute for the database licence.
@@ -45,11 +52,13 @@ The derived Open Food Facts ingredient dataset and its editorial overlays retain
 
 Retained Commons photographs have per-file authors, source links and licences in [photo attribution](assets/photos/ATTRIBUTION.md) and `assets/photos/manifest.json`. They include different CC BY, CC BY-SA and public-domain terms; there is no single blanket image licence.
 
+
+The 367 daylight drink illustrations and 29 daily cover pairs were generated with Codex ImageGen for Glass Notes. Their [manifest](assets/daylight/manifest.json) records production files, upstream source URLs and per-drink review notes. Generation prompts and local working-file references stay in the private repository.
 Bottle images retain their source URLs and rights status in `assets/bottles/manifest.json` and `src/content/bottle-media.ts`. Redistribution permission for these images has not been independently confirmed. The repository includes them as product references and does not grant a licence to their copyrights or trademarks. Public availability, attribution and the application's MIT licence do not establish third-party permission.
 
 ## Cocktail illustrations, facts and trademarks
 
-`assets/styled/manifest.json` identifies AI-generated cocktail illustrations and their reference URLs. They are not the source photographs. Recorded visual checks do not establish copyright clearance or grant rights to referenced material.
+`assets/styled/manifest.json` identifies the earlier AI-generated cocktail illustrations retained in source as visual reference evidence and records their upstream reference URLs. The application export uses the daylight illustrations and cover pairs. Recorded visual checks do not establish copyright clearance or grant rights to referenced material.
 
 Recipe and product records retain source attribution. Attribution alone is not a permission to reproduce protected text or databases. Review intended distribution against the relevant source terms. Product names and marks identify their respective owners and do not imply affiliation or endorsement.
 

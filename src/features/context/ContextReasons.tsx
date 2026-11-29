@@ -4,7 +4,7 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 import type {Locale} from '../../domain/contracts';
 import type {ContextReason} from '../../domain/context/types';
 import {contextReasonLabel, contextText, occasionLabel, seasonLabel} from '../../i18n/context';
-import {colors} from '../../theme/tokens';
+import {colors, editorialType} from '../../theme/tokens';
 
 export function ContextReasons({locale, reasons}: {locale: Locale; reasons: readonly ContextReason[]}) {
   const [open, setOpen] = useState(false);
@@ -32,10 +32,10 @@ export function ContextReasons({locale, reasons}: {locale: Locale; reasons: read
 const styles = StyleSheet.create({
   wrap: {borderTopWidth: 1, borderTopColor: colors.border},
   trigger: {minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 14},
-  triggerText: {color: colors.amber, fontSize: 12, lineHeight: 18, fontWeight: '700'},
-  action: {color: colors.accent, fontSize: 12, lineHeight: 18, fontWeight: '700'},
+  triggerText: {color: colors.accent, fontSize: editorialType.control, lineHeight: 18, fontWeight: '700'},
+  action: {color: colors.accent, fontSize: editorialType.control, lineHeight: 18, fontWeight: '700'},
   details: {gap: 7, paddingHorizontal: 14, paddingBottom: 14},
-  basis: {color: colors.muted, fontSize: 12, lineHeight: 18},
-  reason: {color: colors.secondary, fontSize: 13, lineHeight: 19},
+  basis: {color: colors.muted, fontSize: editorialType.caption, lineHeight: 18},
+  reason: {color: colors.secondary, fontSize: editorialType.metadata, lineHeight: 19},
   pressed: {opacity: 0.7},
 });

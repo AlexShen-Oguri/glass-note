@@ -1,8 +1,8 @@
 import React from 'react';
 import {Image, type ImageSourcePropType, StyleSheet, View} from 'react-native';
 
-const markSource = require('../../../assets/brand/mark-ivory.png') as ImageSourcePropType;
-const lockupSource = require('../../../assets/brand/lockup-ivory.png') as ImageSourcePropType;
+const markSource = require('../../../assets/brand/mark-ink.png') as ImageSourcePropType;
+const lockupSource = require('../../../assets/brand/lockup-ink.png') as ImageSourcePropType;
 
 export function BrandMark({size, decorative = false}: {size: number; decorative?: boolean}) {
   return (
@@ -19,9 +19,9 @@ export function BrandMark({size, decorative = false}: {size: number; decorative?
   );
 }
 
-export function BrandLockup({compact = false}: {compact?: boolean}) {
+export function BrandLockup() {
   return (
-    <View style={[styles.lockup, compact && styles.lockupCompact]}>
+    <View style={styles.lockup}>
       <Image
         accessibilityLabel="Glass Notes"
         accessibilityRole="image"
@@ -34,7 +34,6 @@ export function BrandLockup({compact = false}: {compact?: boolean}) {
 }
 
 const styles = StyleSheet.create({
-  lockup: {width: 160, height: 42.96875, flexShrink: 0},
-  lockupCompact: {width: 112, height: 30.078125},
+  lockup: {width: 104, height: 27.93, flexShrink: 0},
   lockupImage: {width: '100%', height: '100%'},
 });

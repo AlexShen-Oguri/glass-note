@@ -1,4 +1,4 @@
-import {Heading} from '../navigation/Heading';
+import {Heading,PageHeader} from '../navigation/Heading';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {router, useLocalSearchParams} from 'expo-router';
@@ -19,11 +19,13 @@ import {useLab} from '../../platform/LabProvider';
 import {usePrivateRecipes} from '../../platform/PrivateRecipesProvider';
 import {PrivateRecipeMutationError, PrivateRecipePersistenceError} from '../../platform/privateRecipeStore';
 import {colors, radii} from '../../theme/tokens';
-import {BrandToolbar, serif, useViewport} from '../discovery/components';
-import {Action, Fold, Panel, ws} from '../workspace/ui';
+import {serif, useViewport} from '../discovery/components';
+import {Fold, Panel, ws} from '../workspace/ui';
+import {Button} from '../workspace/controls';
 import {privateRecipeText as text} from './copy';
 import {IngredientPicker} from './IngredientPicker';
 import {chooseRecipePhoto} from '../../platform/recipePhoto';
+import {t} from '../../i18n/ui';
 import {refinementText} from '../../i18n/experience-refinement';
 
 type RouteParams = {id?: string; fromVersion?: string; create?: string; fromLab?: string; labVersion?: string};
@@ -69,11 +71,11 @@ export default function PrivateRecipesScreen() {
 
   const goList = () => router.replace('/my-recipes' as never);
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    <SafeAreaView style={styles.screen} edges={[]}>
       <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
         <View style={styles.shell}>
-          <BrandToolbar {...app} />
           <View style={styles.backRow}><Action quiet label={`← ${text(locale, 'back')}`} onPress={() => params.id || creation ? goList() : router.replace('/my' as never)} /></View>
+          {!store.hydrated&&<PageHeader latinTitle="My Recipes" localTitle={text(locale,'title')} locale={locale} subtitle={text(locale,'intro')}/>}
           {!store.hydrated && !store.error ? <Text style={styles.status}>{text(locale, 'loading')}</Text> : null}
           {!store.hydrated && store.error ? <StatusPanel locale={locale} message={text(locale, 'unavailable')} retry={store.retry} /> : null}
           {store.hydrated && store.error === 'write' ? <StatusPanel locale={locale} message={text(locale, 'sessionOnly')} retry={store.retry} /> : null}
@@ -129,17 +131,17 @@ function RecipeList({locale, recipes}: {locale: Locale; recipes: PrivateRecipe[]
   const [query, setQuery] = useState('');
   const shown = useMemo(() => searchPrivateRecipes(recipes, query), [query, recipes]);
   return <>
-    <View style={styles.hero}><Text style={styles.kicker}>{text(locale, 'privateLabel')}</Text><Heading level={1} style={styles.title}>{text(locale, 'title')}</Heading><Text style={styles.body}>{text(locale, 'intro')}</Text></View>
-    <View style={styles.actionRow}>
-      <Action selected label={`＋ ${text(locale, 'newOriginal')}`} onPress={() => router.push({pathname: '/my-recipes' as never, params: {create: 'original'}})} />
-      <Action label={text(locale, 'adaptFromLibrary')} onPress={() => router.push('/discover' as never)} />
+    <PageHeader latinTitle="My Recipes" localTitle={text(locale,'title')} locale={locale} subtitle={text(locale,'intro')}/>
+    <View testID="private-recipe-actions" style={styles.actionRow}>
+      <Action primary style={styles.actionCell} label={`＋ ${text(locale, 'newOriginal')}`} onPress={() => router.push({pathname: '/my-recipes' as never, params: {create: 'original'}})} />
+      <Action style={styles.actionCell} label={text(locale, 'adaptFromLibrary')} onPress={() => router.push('/discover' as never)} />
     </View>
     {recipes.length ? <TextInput accessibilityLabel={text(locale, 'search')} value={query} onChangeText={setQuery} placeholder={text(locale, 'search')} placeholderTextColor={colors.muted} style={styles.search} /> : null}
-    {!recipes.length ? <Panel><Text style={styles.body}>{text(locale, 'empty')}</Text></Panel> : null}
+    {!shown.length ? <Panel><Text style={styles.body}>{recipes.length?t(locale,'noResults'):text(locale,'empty')}</Text></Panel> : null}
     <View style={styles.cards}>{shown.map(recipe => {
       const revision = activePrivateRecipeRevision(recipe);
       return <Pressable key={recipe.id} accessibilityRole="link" accessibilityLabel={revision.content.title} onPress={() => router.push({pathname: '/my-recipes' as never, params: {id: recipe.id}})} style={({pressed}) => [styles.card, pressed && styles.pressed]}>
-        {revision.content.photo?<Image source={{uri:revision.content.photo}} accessibilityLabel={revision.content.title} style={{width:72,height:72,borderRadius:12}}/>:null}<View style={styles.cardCopy}><Text style={styles.cardTitle}>{revision.content.title}</Text>{revision.content.description ? <Text numberOfLines={2} style={styles.cardDescription}>{revision.content.description}</Text> : null}<Text style={styles.cardMeta}>{originLabel(locale, recipe.origin)} · {recipe.revisions.length} {text(locale, 'revisions')}</Text></View><Text style={styles.arrow}>↗</Text>
+        {revision.content.photo?<Image source={{uri:revision.content.photo}} accessibilityLabel={revision.content.title} style={{width:88,height:88,borderRadius:0}}/>:null}<View style={styles.cardCopy}><Text style={styles.cardTitle}>{revision.content.title}</Text>{revision.content.description ? <Text style={styles.cardDescription}>{revision.content.description}</Text> : null}<Text style={styles.cardMeta}>{originLabel(locale, recipe.origin)} · {recipe.revisions.length} {text(locale, 'revisions')}</Text></View><Text style={styles.arrow}>↗</Text>
       </Pressable>;
     })}</View>
   </>;
@@ -184,8 +186,8 @@ function RecipeDetails({recipe, locale, onBack}: {recipe: PrivateRecipe; locale:
   };
   return <>
     <View style={styles.hero}><Text style={styles.kicker}>{text(locale, 'privateLabel')}</Text><Heading level={1} style={styles.title}>{revision.content.title}</Heading>{revision.content.description ? <Text style={styles.body}>{revision.content.description}</Text> : null}</View>
-    <View style={styles.actionRow}><Action selected label={text(locale, 'edit')} onPress={() => setEditing({content: revision.content, basedOnRevisionId: revision.id})} /><Action quiet danger label={text(locale, 'delete')} onPress={() => setConfirming(true)} /><Action quiet label={text(locale, 'back')} onPress={onBack} /></View>
-    {confirming ? <Panel title={text(locale, 'confirmDelete')}><Text style={styles.body}>{revision.content.title} · {recipe.revisions.length} {text(locale, 'revisions')}</Text><Text style={styles.error}>{text(locale, 'deleteImpact')}</Text><View style={styles.actionRow}><Action danger disabled={deleting} label={deleting ? text(locale, 'saving') : text(locale, pendingDelete.current ? 'retry' : 'delete')} onPress={() => void remove()} /><Action quiet disabled={deleting} label={text(locale, 'cancel')} onPress={() => setConfirming(false)} /></View></Panel> : null}
+    <View testID="private-recipe-actions" style={styles.actionRow}><Action primary style={styles.actionCell} label={text(locale, 'edit')} onPress={() => setEditing({content: revision.content, basedOnRevisionId: revision.id})} /><Action danger style={styles.actionCell} label={text(locale, 'delete')} onPress={() => setConfirming(true)} /><Action style={styles.actionCell} label={text(locale, 'back')} onPress={onBack} /></View>
+    {confirming ? <Panel title={text(locale, 'confirmDelete')}><Text style={styles.body}>{revision.content.title} · {recipe.revisions.length} {text(locale, 'revisions')}</Text><Text style={styles.error}>{text(locale, 'deleteImpact')}</Text><View testID="private-recipe-actions" style={styles.actionRow}><Action danger disabled={deleting} label={deleting ? text(locale, 'saving') : text(locale, pendingDelete.current ? 'retry' : 'delete')} onPress={() => void remove()} /><Action quiet disabled={deleting} label={text(locale, 'cancel')} onPress={() => setConfirming(false)} /></View></Panel> : null}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     <Panel title={text(locale, 'details')}><RecipeContentView locale={locale} revision={revision} /></Panel>
     <Fold title={`${text(locale, 'history')} · ${recipe.revisions.length}`}>
@@ -239,11 +241,11 @@ function RecipeEditor({locale, initial, origin, saving, onSave, onCancel}: {loca
   };
   const method = content.steps.length ? content.steps.join('\n') : content.method;
   return <>
-    <View style={styles.hero}><Text style={styles.kicker}>{originLabel(locale, capturedOrigin)}</Text><Heading level={1} style={styles.title}>{content.title || text(locale, 'newOriginal')}</Heading></View>
+    <PageHeader latinTitle="Recipe Editor" localTitle={content.title||text(locale,'newOriginal')} locale={locale} subtitle={originLabel(locale,capturedOrigin)} showEnglishName/>
     <Panel>
       <EditorField label={text(locale, 'name')} value={content.title} onChange={title => setContent(current => ({...current, title}))} />
       <EditorField label={text(locale, 'description')} value={content.description} multiline onChange={description => setContent(current => ({...current, description}))} />
-      <View style={{gap:10}}><Text style={styles.fieldLabel}>{refinementText(locale,'photo')}</Text>{content.photo?<Image source={{uri:content.photo}} accessibilityLabel={content.title||refinementText(locale,'photo')} resizeMode="contain" style={{width:'100%',height:220,borderRadius:12}}/>:null}<View style={styles.actionRow}><Action label={refinementText(locale,photoBusy?'processingPhoto':'choosePhoto')} disabled={photoBusy||busy||saving} onPress={()=>void selectPhoto()}/>{content.photo?<Action quiet label={refinementText(locale,'removePhoto')} disabled={photoBusy||busy||saving} onPress={()=>setContent(current=>{const {photo,...rest}=current;return rest;})}/>:null}</View><Text style={styles.meta}>{refinementText(locale,'photoHint')}</Text>{photoError?<Text accessibilityRole="alert" style={styles.error}>{refinementText(locale,'photoError')}</Text>:null}</View>
+      <View testID="private-recipe-photo-field" style={{gap:10}}><Text style={styles.fieldLabel}>{refinementText(locale,'photo')}</Text>{content.photo?<Image source={{uri:content.photo}} accessibilityLabel={content.title||refinementText(locale,'photo')} resizeMode="contain" style={{width:'100%',height:240,borderRadius:0}}/>:null}<View testID="private-recipe-actions" style={styles.actionRow}><Action style={styles.actionCell} label={refinementText(locale,photoBusy?'processingPhoto':'choosePhoto')} disabled={photoBusy||busy||saving} onPress={()=>void selectPhoto()}/>{content.photo?<Action style={styles.actionCell} label={refinementText(locale,'removePhoto')} disabled={photoBusy||busy||saving} onPress={()=>setContent(current=>{const {photo,...rest}=current;return rest;})}/>:null}</View><Text style={styles.meta}>{refinementText(locale,'photoHint')}</Text>{photoError?<Text accessibilityRole="alert" style={styles.error}>{refinementText(locale,'photoError')}</Text>:null}</View>
       <EditorField label={text(locale, 'servings')} value={String(content.servings)} keyboard="number-pad" onChange={value => { if (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 1000) setContent(current => ({...current, servings: Number(value)})); }} />
     </Panel>
     <Text style={styles.sectionTitle}>{text(locale, 'ingredients')}</Text>
@@ -255,16 +257,16 @@ function RecipeEditor({locale, initial, origin, saving, onSave, onCancel}: {loca
         <EditorField label={text(locale, 'note')} value={item.note ?? ''} onChange={note => updateIngredient(item.id, {note})} />
         <Pressable accessibilityRole="checkbox" accessibilityState={{checked: Boolean(item.optional)}} onPress={() => updateIngredient(item.id, {optional: !item.optional})} style={({pressed}) => [styles.toggle, item.optional && styles.toggleActive, pressed && styles.pressed]}><Text style={styles.toggleText}>{item.optional ? '✓ ' : ''}{text(locale, 'optional')}</Text></Pressable>
       </Fold>
-      <View style={styles.actionRow}><Action quiet danger label={text(locale, 'remove')} onPress={() => setContent(current => ({...current, ingredients: current.ingredients.filter(entry => entry.id !== item.id)}))} /></View>
+      <View testID="private-recipe-actions" style={styles.actionRow}><Action quiet danger label={text(locale, 'remove')} onPress={() => setContent(current => ({...current, ingredients: current.ingredients.filter(entry => entry.id !== item.id)}))} /></View>
     </Panel>)}
     <Action label={`＋ ${text(locale, 'addIngredient')}`} onPress={() => setContent(current => ({...current, ingredients: [...current.ingredients, {id: rowId(), name: '', amount: '', unit: 'ml'}]}))} />
     <Panel>
       <EditorField label={text(locale, 'method')} value={method} multiline onChange={value => setContent(current => ({...current, steps: value.split(/\r?\n/).map(step => step.trim()).filter(Boolean), method: ''}))} />
-      <View style={[styles.fieldRow, compact && styles.fieldRowCompact]}><View style={styles.fieldHalf}><EditorField label={text(locale, 'glass')} value={content.glass} onChange={glass => setContent(current => ({...current, glass}))} /></View><View style={styles.fieldHalf}><EditorField label={text(locale, 'garnish')} value={content.garnish} onChange={garnish => setContent(current => ({...current, garnish}))} /></View></View>
+      <View style={[styles.fieldRow, compact && styles.fieldRowCompact]}><View style={[styles.fieldHalf,compact&&styles.fieldFull]}><EditorField label={text(locale, 'glass')} value={content.glass} onChange={glass => setContent(current => ({...current, glass}))} /></View><View style={[styles.fieldHalf,compact&&styles.fieldFull]}><EditorField label={text(locale, 'garnish')} value={content.garnish} onChange={garnish => setContent(current => ({...current, garnish}))} /></View></View>
       <EditorField label={text(locale, 'notes')} value={content.notes} multiline onChange={notes => setContent(current => ({...current, notes}))} />
     </Panel>
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-    <View style={styles.actionRow}><Action selected disabled={busy || saving || photoBusy} label={busy || saving ? text(locale, 'saving') : text(locale, persistenceFailed ? 'retry' : 'save')} onPress={() => void submit()} /><Action quiet disabled={busy || photoBusy} label={text(locale, 'cancel')} onPress={onCancel} /></View>
+    <View testID="private-recipe-actions" style={styles.actionRow}><Action primary style={styles.actionCell} disabled={busy || saving || photoBusy} label={busy || saving ? text(locale, 'saving') : text(locale, persistenceFailed ? 'retry' : 'save')} onPress={() => void submit()} /><Action style={styles.actionCell} disabled={busy || photoBusy} label={text(locale, 'cancel')} onPress={onCancel} /></View>
     <IngredientPicker locale={locale} visible={Boolean(pickerRow)} onSelect={choose} onClose={() => setPickerRow(undefined)} />
   </>;
 }
@@ -285,41 +287,45 @@ function formatDateTime(value: string, locale: Locale) {
   return new Date(value).toLocaleString(locale, {year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
 }
 
+function Action(props: React.ComponentProps<typeof Button>) {return <Button pill {...props}/>;}
+
 const styles = StyleSheet.create({
   screen: {flex: 1, backgroundColor: 'transparent'},
   page: {minHeight: '100%', paddingHorizontal: 26, paddingBottom: 100},
   shell: {width: '100%', maxWidth: 1140, alignSelf: 'center', gap: 16},
   backRow: {alignItems: 'flex-start'},
   hero: {paddingVertical: 20, gap: 8, maxWidth: 720},
-  kicker: {color: colors.accent, fontSize: 10, lineHeight: 15, fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase'},
+  kicker: {color: colors.accent, fontSize: 13, lineHeight: 19, fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase'},
   title: {color: colors.text, fontFamily: serif, fontSize: 38, lineHeight: 47},
   body: {color: colors.secondary, fontSize: 14, lineHeight: 22},
-  meta: {color: colors.muted, fontSize: 11, lineHeight: 18, marginTop: 4},
+  meta: {color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 4},
   status: {color: colors.muted, fontSize: 13, lineHeight: 20},
-  warning: {color: colors.amber, fontSize: 13, lineHeight: 21},
+  warning: {color: colors.accent, fontSize: 13, lineHeight: 21},
   error: {color: colors.danger, fontSize: 13, lineHeight: 21},
-  actionRow: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10},
-  search: {minHeight: 50, paddingHorizontal: 15, borderWidth: 1, borderColor: colors.border, borderRadius: radii.small, backgroundColor: colors.panel, color: colors.text, fontSize: 15},
+  actionCell: {flex:1,minWidth:75,height:'auto',minHeight:44,paddingVertical:6},
+  actionRow: {flexDirection: 'row', alignItems: 'stretch', flexWrap: 'wrap', gap: 10},
+  search: {minHeight: 50, paddingHorizontal: 15, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radii.small, backgroundColor: colors.panel, color: colors.text, fontSize: 15},
   cards: {gap: 10},
   card: {minHeight: 120, paddingVertical: 24, borderBottomWidth: 1, borderColor: colors.border, borderRadius: 0, backgroundColor: 'transparent', flexDirection: 'row', alignItems: 'center', gap: 16},
   cardCopy: {flex: 1, minWidth: 0},
   cardTitle: {color: colors.text, fontFamily: serif, fontSize: 23, lineHeight: 29},
-  cardDescription: {color: colors.secondary, fontSize: 13, lineHeight: 20, marginTop: 4},
-  cardMeta: {color: colors.accent, fontSize: 11, lineHeight: 17, marginTop: 8},
+  cardDescription: {color: colors.secondary, fontSize: 15, lineHeight: 20, marginTop: 4},
+  cardMeta: {color: colors.accent, fontSize: 15, lineHeight: 17, marginTop: 8},
   arrow: {color: colors.accent, fontSize: 20},
   originTitle: {color: colors.text, fontFamily: serif, fontSize: 19, lineHeight: 26},
   read: {gap: 8},
-  sectionLabel: {color: colors.accent, fontSize: 11, lineHeight: 17, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 8},
+  sectionLabel: {color: colors.accent, fontSize: 13, lineHeight: 17, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 8},
   sectionTitle: {color: colors.text, fontFamily: serif, fontSize: 26, lineHeight: 34, marginTop: 8},
-  field: {gap: 6, flex: 1},
-  fieldLabel: {color: colors.secondary, fontSize: 12, lineHeight: 18, fontWeight: '600'},
-  input: {minHeight: 46, paddingHorizontal: 12, paddingVertical: 11, borderWidth: 1, borderColor: colors.border, borderRadius: radii.small, backgroundColor: colors.background, color: colors.text, fontSize: 15, lineHeight: 22},
+  field: {gap: 6, minWidth: 0},
+  fieldLabel: {color: colors.secondary, fontSize: 14, lineHeight: 18, fontWeight: '600'},
+  input: {minHeight: 46, paddingHorizontal: 12, paddingVertical: 11, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radii.small, backgroundColor: colors.background, color: colors.text, fontSize: 15, lineHeight: 22},
   multiline: {minHeight: 100, textAlignVertical: 'top'},
   fieldRow: {flexDirection: 'row', gap: 12},
   fieldRowCompact: {flexDirection: 'column'},
   fieldHalf: {flex: 1, minWidth: 0},
-  toggle: {minHeight: 44, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border, borderRadius: radii.small, justifyContent: 'center'},
-  toggleActive: {borderColor: colors.accent, backgroundColor: colors.accentDark},
-  toggleText: {color: colors.accent, fontSize: 13, lineHeight: 18, fontWeight: '600'},
+  fieldFull: {flexGrow: 0, flexBasis: 'auto'},
+  toggle: {minHeight: 44, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border, borderRadius: radii.pill, justifyContent: 'center'},
+  toggleActive: {borderColor: colors.accent, backgroundColor: colors.accentSoft},
+  toggleText: {color: colors.accent, fontSize: 15, lineHeight: 18, fontWeight: '600'},
   pressed: {opacity: 0.7},
 });

@@ -1,4 +1,4 @@
-import {CocktailOriginalName} from '../names/OriginalName';
+import {DrinkName} from '../names/OriginalName';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Platform,
@@ -20,9 +20,8 @@ import {pantryAccess,needsPantryPrompt,type PantryAccess} from '../../domain/gui
 import {usePantry} from '../../platform/PantryProvider';
 import {useBottles} from '../../platform/BottleProvider';
 import {guidedFlowText} from '../../i18n/guided-flow';
-import {MotionTransition,useMotionEnabled} from '../motion';
+import {MotionTransition} from '../motion';
 import {motionData} from '../motion/attributes';
-import {ProgressOrbit} from '../motion/ProgressOrbit';
 import {useSceneTransition} from '../motion/SceneTransition';
 import {MotionResults} from '../motion/Results';
 import {MotionSelection,MotionSelectionRule,MotionSelectionSummary} from '../motion/Selection';
@@ -38,7 +37,7 @@ import type {
 import type {GuidedAction, GuidedField, GuidedSession} from '../../domain/guided/types';
 import {diversifyContextResults, rankForContext} from '../../domain/context';
 import type {ContextResult, ContextSelection} from '../../domain/context/types';
-import {emptyTasteState} from '../../domain/taste/types';
+import {emptyTasteState, prepareTasteRanking} from '../../domain/taste';
 import {resultsLayout} from '../../domain/guided/results-layout';
 import {useTaste} from '../../platform/TasteProvider';
 import {tm} from '../../i18n/taste';
@@ -50,13 +49,15 @@ import {lib} from '../../i18n/library';
 import {t} from '../../i18n/ui';
 import {media} from '../../media';
 import {useApp} from '../../platform/AppProvider';
-import {colors, radii} from '../../theme/tokens';
-import {BrandToolbar, PhotoFrame, isCompactViewport, serif, useReduceMotion, useViewport} from '../discovery/components';
-import {Heading} from '../navigation/Heading';
+import {colors, editorialLayout, editorialType, guidedOptionColors, radii, typography} from '../../theme/tokens';
+import {PhotoFrame, isCompactViewport, serif, useViewport} from '../discovery/components';
+import {Heading,PageHeader} from '../navigation/Heading';
 import {ContextReasons, ContextSelector} from '../context';
 import {GuidedReveal} from './GuidedReveal';
-import type {Animated} from 'react-native';
-import {MotionPhoto} from '../motion/primitives';
+import {GuidedMatch} from './GuidedMatch';
+import {Button} from '../workspace/controls';
+import {flowText} from '../../i18n/editorial-flow';
+import {makingText} from '../../i18n/making';
 
 type GuidedAppState = ReturnType<typeof useApp> & {
   guided: GuidedSession;
@@ -64,6 +65,8 @@ type GuidedAppState = ReturnType<typeof useApp> & {
 };
 
 const emptySubmittedQuery: SearchQuery = {};
+const noTasteMemory = emptyTasteState();
+const emptyContext: ContextSelection = {};
 
 const stableWebScrollGutter=Platform.OS==='web'
   ? ({scrollbarGutter:'stable'} as unknown as React.ComponentProps<typeof ScrollView>['style'])
@@ -256,7 +259,7 @@ function TasteStorageNotice({taste, locale}: {taste: ReturnType<typeof useTaste>
   );
 }
 
-function OptionCard({label, note, selected, compact, short=false, selectedText, onPress,feedbackKey}: {feedbackKey?:string;label: string; note?: string; selected: boolean; compact: boolean;short?:boolean; selectedText: string; onPress: () => void}) {
+function OptionCard({label, note, selected, compact, short=false, selectedText, dot, onPress,feedbackKey}: {feedbackKey?:string;label: string; note?: string; selected: boolean; compact: boolean;short?:boolean; dot:string; selectedText: string; onPress: () => void}) {
   const [hovered,setHovered]=useState(false);
   return (
     <Pressable {...motionData({motionPart:'option'})}
@@ -270,6 +273,7 @@ function OptionCard({label, note, selected, compact, short=false, selectedText, 
     >
       <MotionSelectionRule selected={selected} feedbackKey={feedbackKey} pointerEvents="none" style={styles.optionSelectedRule}/>
       {selected?<View pointerEvents="none" style={[styles.optionAccentRule,compact&&styles.optionAccentRuleCompact]}/>:null}
+      <View pointerEvents="none" style={[styles.optionDot,{backgroundColor:dot}]}/>
       <View style={styles.optionCopy}>
         <View style={styles.optionTitleLine}>
           <Text style={[styles.optionLabel,(compact||short)&&styles.optionLabelSmall, hovered&&!selected&&{color:colors.accent}, selected && styles.optionLabelSelected]}>{label}</Text>
@@ -277,20 +281,19 @@ function OptionCard({label, note, selected, compact, short=false, selectedText, 
         </View>
         {note ? <Text style={[styles.optionNote,(compact||short)&&styles.optionNoteSmall, selected && styles.optionNoteSelected]}>{note}</Text> : null}
       </View>
-      <MotionSelection selected={selected} feedbackKey={feedbackKey} style={[styles.optionIndicator, compact && styles.optionIndicatorCompact, selected && styles.optionIndicatorSelected]}><Text style={[styles.optionCheck, selected && styles.optionCheckSelected]}>{selected ? '✓' : ''}</Text></MotionSelection>
+      <MotionSelection selected={selected} feedbackKey={feedbackKey} style={[styles.optionIndicator, compact && styles.optionIndicatorCompact, selected && styles.optionIndicatorSelected]}><Text aria-hidden style={[styles.optionCheck, selected && styles.optionCheckSelected]}>{selected ? '✓' : ''}</Text></MotionSelection>
     </Pressable>
   );
 }
 
-function Progress({guided, locale, dispatch}: {guided: GuidedSession; locale: Locale; dispatch: React.Dispatch<GuidedAction>}) {
+function Progress({guided, locale, dispatch, compact}: {guided: GuidedSession; locale: Locale; dispatch: React.Dispatch<GuidedAction>; compact: boolean}) {
   const goBackTo = (target: number) => {
     dispatch({type: 'review', step: target});
   };
   return (
-    <View {...motionData({motionPart:'progress'})} style={styles.progressLine}>
+    <View {...motionData({motionPart:'progress',motionProgress:''})} style={[styles.progressLine, compact && styles.progressLineCompact]}>
       <Text style={styles.stepNumber}>{String(guided.step + 1).padStart(2, '0')}<Text style={styles.stepTotal}> / 04</Text></Text>
     <View style={styles.progress}>
-      <ProgressOrbit step={guided.step} />
       {STEPS.map((item, index) => {
         const completed = index < guided.step;
         const current = index === guided.step;
@@ -306,8 +309,9 @@ function Progress({guided, locale, dispatch}: {guided: GuidedSession; locale: Lo
           >
             <View style={[styles.progressSegment, (completed || current) && styles.progressSegmentActive, current && styles.progressSegmentCurrent]} />
             <View style={styles.progressLabelLine}>
-              <Text numberOfLines={1} style={[styles.progressLabel, (completed || current) && styles.progressTextReached]}>{gr(locale, item.nameKey)}</Text>
-              {completed ? <Text style={styles.progressEdit}>↙</Text> : null}
+              <Text style={styles.progressIndex}>{index+1}</Text>
+              <Text style={[styles.progressLabel, (completed || current) && styles.progressTextReached]}>{gr(locale, item.nameKey)}</Text>
+              {completed && !compact ? <Text style={styles.progressEdit}>↙</Text> : null}
             </View>
           </Pressable>
         );
@@ -327,7 +331,7 @@ function matchedLabels(query: SearchQuery, version: NonNullable<(typeof catalogu
 }
 
 type GuidedResult = ContextResult & {pantryMatch?:OwnedVersionMatch};
-function ResultCard({result, locale, query, contextActive, onHide, cardWidth, photoHeight, hero, mobile, index,onPhotoRef,photoOpacity}: {result: GuidedResult; locale: Locale; query: SearchQuery; contextActive: boolean; onHide: () => void; cardWidth: number;photoHeight:number;hero:boolean;mobile:boolean;index:number;onPhotoRef?:(cocktailId:string,node:View|null)=>void;photoOpacity?:Animated.Value}) {
+function ResultCard({result, locale, query, contextActive, onHide, cardWidth, hero, mobile, index}: {result: GuidedResult; locale: Locale; query: SearchQuery; contextActive: boolean; onHide: () => void; cardWidth: number;hero:boolean;mobile:boolean;index:number}) {
   const cocktail = catalogue.cocktails.find((item) => item.id === result.cocktailId);
   if (!cocktail) return null;
   const asset = media[cocktail.id];
@@ -345,15 +349,13 @@ function ResultCard({result, locale, query, contextActive, onHide, cardWidth, ph
           accessibilityLabel={`${cocktail.name[locale]}. ${t(locale, 'viewRecipe')}`}
           style={StyleSheet.flatten([styles.resultCard, hero && !mobile && styles.resultCardHero])}
         >
-          <View {...motionData({motionPhoto: cocktail.id})} ref={node=>onPhotoRef?.(cocktail.id,node)} collapsable={false} style={[styles.resultPhoto,hero && !mobile && styles.resultPhotoHero]}>
-            <MotionPhoto opacity={photoOpacity}>
-              <PhotoFrame asset={asset} accent={cocktail.accent} locale={locale} height={photoHeight} borderRadius={0} />
-            </MotionPhoto>
+          <View {...motionData({motionPhoto: cocktail.id,...(index===0?{guidedResultPhoto:cocktail.id}:{})})} style={[styles.resultPhoto,hero && !mobile && styles.resultPhotoHero]}>
+              <PhotoFrame asset={asset} locale={locale} ratio={hero ? 1 : 4 / 3} thumbnail={!hero} borderRadius={0} />
             <Text accessible={false} pointerEvents="none" style={styles.resultNumber}>{String(index+1).padStart(2,'0')}</Text>
           </View>
           <View style={[styles.resultCopy,hero && !mobile && styles.resultCopyHero]}>
             <Text style={styles.resultMeta}>{t(locale, cocktail.category as UiKey)} · {t(locale, 'guidedMatchReason')}</Text>
-            <Heading level={2} style={[styles.resultName,mobile&&styles.resultNameMobile,hero&&styles.resultNameHero]}>{cocktail.name[locale]}</Heading><CocktailOriginalName cocktail={cocktail} locale={locale} />
+            <DrinkName level={2} style={[styles.resultName,mobile&&styles.resultNameMobile,hero&&styles.resultNameHero]} cocktail={cocktail} locale={locale}/>
             <Text style={styles.resultDescription}>{cocktail.description[locale]}</Text>
             {result.pantryMatch ? <View style={styles.ownedSummary}>
               <Text style={styles.ownedHeading}>{guidedFlowText(locale,result.pantryMatch.baseReady?'baseReady':'baseMissing')}</Text>
@@ -380,31 +382,28 @@ function ResultCard({result, locale, query, contextActive, onHide, cardWidth, ph
   );
 }
 
-function StepActions({guided, dispatch, locale, compact = false,short=false}: {guided: GuidedSession; dispatch: React.Dispatch<GuidedAction>; locale: Locale; compact?: boolean;short?:boolean}) {
-  return (
-    <View {...motionData({motionActions: ''})} style={[styles.stepActions, compact && styles.stepActionsCompact,short&&styles.stepActionsShort]}>
-      <Pressable accessibilityRole="button" onPress={() => guided.step === 0 ? dispatch({type:'set-mode',mode:null}) : dispatch({type: 'back'})} style={[styles.secondaryAction, compact && styles.secondaryActionCompact]}>
-        <Text style={styles.secondaryActionText}>{t(locale, 'back')}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => dispatch({type: 'skip'})} style={[styles.skipAction, compact && styles.skipActionCompact]}>
-        <Text style={styles.skipActionText}>{t(locale, 'guidedSkip')}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => dispatch({type: guided.step === 3 ? 'begin' : 'next'})} style={[styles.primaryAction, compact && styles.primaryActionCompact]}>
-        <Text style={styles.primaryActionText}>{t(locale, guided.step === 3 ? 'guidedReveal' : 'guidedNext')}</Text>
-        <Text style={styles.primaryArrow}>→</Text>
-      </Pressable>
+function StepActions({guided, dispatch, locale}: {guided:GuidedSession;dispatch:React.Dispatch<GuidedAction>;locale:Locale}) {
+  const labels=preferenceGroups(guided.draft,guided.contextDraft??emptyContext,locale).flatMap(group=>group.labels);
+  return <View {...motionData({motionActions:''})} style={styles.stepActions}>
+    <Text {...motionData({motionSummary:''})} accessibilityLiveRegion="polite" style={styles.selectionSummary}>
+      {flowText(locale,'picked')} · {labels.length?labels.join(' · '):t(locale,'guidedOpen')}
+    </Text>
+    <View testID="guided-step-actions" style={styles.pillRow}>
+      <Button pill style={styles.pill} label={guided.step===0?t(locale,'back'):makingText(locale,'previous')}
+        onPress={()=>dispatch(guided.step===0?{type:'set-mode',mode:null}:{type:'back'})}/>
+      <Button pill style={styles.pill} label={t(locale,'guidedSkip')} onPress={()=>dispatch({type:'skip'})}/>
+      <Button pill primary style={styles.pill} label={t(locale,guided.step===3?'guidedReveal':'guidedNext')+' →'}
+        onPress={()=>dispatch({type:guided.step===3?'begin':'next'})}/>
     </View>
-  );
+  </View>;
 }
 
 function ModeChoice({locale,dispatch,compact}:{locale:Locale;dispatch:React.Dispatch<GuidedAction>;compact:boolean}) {
-  const {width}=useViewport();
   const {run}=useSceneTransition();
-  return <View style={[styles.modeIntro,compact&&styles.modeIntroCompact]}>
-    <Text {...motionData({motionPart:'kicker'})} style={styles.sceneKicker}>YOUR WAY / YOUR GLASS</Text>
-    <View {...motionData({motionPart: 'title'})}><Heading level={1} style={[styles.modeTitle,{fontSize:compact?53:Math.min(98,Math.max(65,width*.062)),lineHeight:compact?61:Math.min(112,Math.max(75,width*.071))}]}>{guidedFlowText(locale,'modeTitle')}</Heading></View>
-    <View {...motionData({motionPart: 'copy'})}><Text style={styles.questionHint}>{guidedFlowText(locale,'modeHint')}</Text></View>
-    {compact && Platform.OS==='web' && <View {...motionData({nightGlassAnchor: ''})} pointerEvents="none" style={styles.glassCompact}/>}
+  return <View style={[styles.entrySpread,compact&&styles.chooseLayoutCompact]}>
+    <View style={[styles.modeIntro,compact&&styles.modeIntroCompact]}>
+    <PageHeader latinTitle="Your Glass" localTitle={guidedFlowText(locale,'modeTitle')} locale={locale} subtitle={guidedFlowText(locale,'modeHint')} compact/>
+
     <View {...motionData({motionPart: 'options'})} style={[styles.modeChoices,compact&&styles.modeChoicesCompact]}>
       {(['drink','make'] as const).map(mode=><Pressable {...motionData({motionPart:'entry'})} key={mode} accessibilityRole="button" onPress={()=>dispatch({type:'set-mode',mode})} style={({pressed})=>[styles.modeChoice,pressed&&styles.pressed]}>
         <View {...motionData({nightRule:''})} pointerEvents="none" style={styles.modeRule}/>
@@ -413,6 +412,8 @@ function ModeChoice({locale,dispatch,compact}:{locale:Locale;dispatch:React.Disp
       </Pressable>)}
     </View>
     <Pressable accessibilityRole="button" onPress={()=>run(()=>router.replace('/'),{label:'此刻',direction:-1})} style={styles.secondaryAction}><Text style={styles.secondaryActionText}>{t(locale,'back')}</Text></Pressable>
+    </View>
+    {!compact&&<View style={styles.entryPhoto}><PhotoFrame asset={media['clover-club']} locale={locale} ratio={4 / 5} borderRadius={0}/></View>}
   </View>;
 }
 
@@ -420,14 +421,14 @@ function PantryGate({locale,access,onRetry,onContinue,onDrink}:{locale:Locale;ac
   const compact=isCompactViewport(useViewport());
   return <View style={[styles.modeIntro,compact&&styles.modeIntroCompact]}>
     <Heading level={1} style={styles.questionTitle}>{guidedFlowText(locale,access==='empty'?'emptyTitle':access==='error'?'pantryError':'pantryLoading')}</Heading>
-    {compact && Platform.OS==='web' && <View {...motionData({nightGlassAnchor: ''})} pointerEvents="none" style={styles.glassCompact}/>}
+
     {access==='empty'?<>
       <Text style={styles.questionHint}>{guidedFlowText(locale,'emptyBody')}</Text>
-      <View style={styles.gateActions}>
-        <Pressable accessibilityRole="link" onPress={()=>router.push('/pantry')} style={styles.primaryAction}><Text style={styles.primaryActionText}>{guidedFlowText(locale,'addIngredients')}</Text></Pressable>
-        <Pressable accessibilityRole="button" onPress={onContinue} style={styles.secondaryAction}><Text style={styles.secondaryActionText}>{guidedFlowText(locale,'chooseFirst')}</Text></Pressable>
+      <View testID="guided-gate-actions" style={styles.gateActions}>
+        <Pressable accessibilityRole="link" onPress={()=>router.push('/pantry')} style={[styles.primaryAction,styles.gateAction,styles.gatePrimaryAction]}><Text style={styles.primaryActionText}>{guidedFlowText(locale,'addIngredients')}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={onContinue} style={[styles.secondaryAction,styles.gateAction]}><Text style={styles.secondaryActionText}>{guidedFlowText(locale,'chooseFirst')}</Text></Pressable>
       </View>
-    </>:access==='error'?<View style={styles.gateActions}><Pressable accessibilityRole="button" onPress={onRetry} style={styles.secondaryAction}><Text style={styles.secondaryActionText}>{guidedFlowText(locale,'retry')}</Text></Pressable><Pressable accessibilityRole="button" onPress={onDrink} style={styles.secondaryAction}><Text style={styles.secondaryActionText}>{guidedFlowText(locale,'switchDrink')}</Text></Pressable></View>:null}
+    </>:access==='error'?<View testID="guided-gate-actions" style={styles.gateActions}><Pressable accessibilityRole="button" onPress={onRetry} style={[styles.secondaryAction,styles.gateAction]}><Text style={styles.secondaryActionText}>{guidedFlowText(locale,'retry')}</Text></Pressable><Pressable accessibilityRole="button" onPress={onDrink} style={[styles.secondaryAction,styles.gateAction]}><Text style={styles.secondaryActionText}>{guidedFlowText(locale,'switchDrink')}</Text></Pressable></View>:null}
   </View>;
 }
 
@@ -436,39 +437,46 @@ function ChoosingView({
   dispatch,
   locale,
   compact,
-  motionPaused,
-  reduceMotion,
   memorySettings,
+  match,
+  count,
 }: {
   guided: GuidedSession;
   dispatch: React.Dispatch<GuidedAction>;
   locale: Locale;
   compact: boolean;
-  motionPaused: boolean;
-  reduceMotion: boolean;
   memorySettings?: React.ReactNode;
+  match?: GuidedResult;
+  count: number;
 }) {
   const step = STEPS[guided.step] ?? STEPS[0]!;
   const viewport=useViewport(), short=!compact&&viewport.height<=800;
   const selected = selectedValues(guided.draft, step.field);
   const [exclusionsOpen, setExclusionsOpen] = useState(false);
+  const cocktail=catalogue.cocktails.find(item=>item.id===match?.cocktailId);
+  const version=catalogue.versions.find(item=>item.id===match?.selectedVersionId);
+  const photo=<GuidedMatch cocktail={cocktail} version={version} asset={cocktail&&media[cocktail.id]} count={count} locale={locale}
+    compact={compact}/>;
   return (
     <View style={[styles.chooseLayout, compact && styles.chooseLayoutCompact,short&&styles.chooseLayoutShort]}>
       <View style={[styles.questionPane, compact && styles.questionPaneCompact,short&&styles.questionPaneShort]}>
-        <View style={compact ? styles.progressCompact : undefined}><Progress guided={guided} locale={locale} dispatch={dispatch} /></View>
+        <View style={compact ? styles.progressCompact : undefined}><Progress guided={guided} locale={locale} dispatch={dispatch} compact={compact} /></View>
         <View {...motionData({motionPart: 'title'})}><Heading level={1} accessibilityLiveRegion="polite" style={[styles.questionTitle,{fontSize:Math.min(74,Math.max(47,viewport.width*.045)),lineHeight:Math.min(90,Math.max(57,viewport.width*.055))}, compact && styles.questionTitleCompact,short&&styles.questionTitleShort]}>{t(locale, step.titleKey)}</Heading></View>
         <View {...motionData({motionPart: 'copy'})}>
           <Text style={[styles.questionHint,short&&styles.questionHintShort,compact&&styles.questionHintCompact]}>{t(locale, step.hintKey)}</Text>
           <Text style={[styles.selectionHint,short&&styles.selectionHintShort]}>{t(locale, step.multi ? 'guidedMultiHint' : 'guidedSingleHint')}</Text>
         </View>
-        {compact && Platform.OS==='web' && <View {...motionData({nightGlassAnchor: ''})} pointerEvents="none" style={styles.glassCompact}/>}
+
+        {compact&&photo}
         {guided.step === 0 ? <ContextSelector editorial compact={compact||short} locale={locale} value={guided.contextDraft ?? {}} onApply={(selection) => dispatch({type: 'set-context', selection})} /> : null}
         <View {...motionData({motionPart: 'options'})} style={[styles.options, compact && styles.optionsCompact,short&&styles.optionsShort]}>
-          {step.options.map((option) => (
+          {step.options.map((option,index) => (
             <OptionCard
               key={option.value}
               label={t(locale, option.labelKey)}
-              note={option.exampleKey ? gr(locale, option.exampleKey) : option.noteKey ? t(locale, option.noteKey) : undefined}
+              dot={guidedOptionColors[index]!}
+              note={option.exampleKey ? gr(locale, option.exampleKey) : option.noteKey ? t(locale, option.noteKey)
+                : step.field==='strengths'?flowText(locale,strengthNotes[option.value as Strength]):undefined}
               selected={selected.includes(option.value)}
               feedbackKey={selected.join('|')}
               compact={compact}
@@ -479,9 +487,9 @@ function ChoosingView({
           ))}
         </View>
         <Text accessibilityLiveRegion="polite" style={styles.selectionFeedback}>{selected.length ? `${selected.length} · ${gr(locale, 'selected')}` : ' '}</Text>
-        {guided.step === 3 ? (
+        {guided.step === 0 || guided.step === 3 ? (
           <View style={[styles.exclusions, compact && styles.exclusionsCompact]}>
-            {compact ? (
+            {compact || guided.step===0 ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{expanded: exclusionsOpen}}
@@ -497,7 +505,7 @@ function ChoosingView({
                 <Text style={styles.optional}>{t(locale, 'guidedOptional')}</Text>
               </View>
             )}
-            {!compact || exclusionsOpen ? <View style={styles.exclusionChips}>
+            {(!compact&&guided.step===3) || exclusionsOpen ? <View style={styles.exclusionChips}>
               {EXCLUSIONS.map((option) => {
                 const active = guided.draft.excluded?.includes(option.value) ?? false;
                 return (
@@ -515,16 +523,15 @@ function ChoosingView({
             </View> : null}
           </View>
         ) : null}
-        <SelectionSummary query={guided.draft} context={guided.contextDraft ?? {}} locale={locale} compact={compact} inline />
         {memorySettings}
-        <StepActions guided={guided} dispatch={dispatch} locale={locale} compact={compact} short={short}/>
+        <StepActions guided={guided} dispatch={dispatch} locale={locale}/>
       </View>
-      {!compact ? <View accessible={false} pointerEvents="none" style={styles.atmosphereSpace} /> : null}
+      {!compact&&<View style={styles.matchSide}>{photo}</View>}
     </View>
   );
 }
 
-function ResultsView({guided, locale, results, baseResultCount, allResultsHidden, compact, dispatch, onHide, onRestore, memorySettings,pantryFiltered,onPhotoRef,photoOpacity,skipAction}: {skipAction?:React.ReactNode;guided: GuidedSession; locale: Locale; results: GuidedResult[]; baseResultCount: number; allResultsHidden: boolean; compact: boolean; dispatch: React.Dispatch<GuidedAction>; onHide: (cocktailId: string) => void; onRestore: () => void; memorySettings?: React.ReactNode;pantryFiltered:boolean;onPhotoRef?:(cocktailId:string,node:View|null)=>void;photoOpacity?:Animated.Value}) {
+function ResultsView({guided, locale, results, baseResultCount, allResultsHidden, dispatch, onHide, onRestore, memorySettings,pantryFiltered}: {guided: GuidedSession; locale: Locale; results: GuidedResult[]; baseResultCount: number; allResultsHidden: boolean; dispatch: React.Dispatch<GuidedAction>; onHide: (cocktailId: string) => void; onRestore: () => void; memorySettings?: React.ReactNode;pantryFiltered:boolean}) {
   const [showAll, setShowAll] = useState(false);
   const [replayKey,setReplayKey]=useState(0);
   const viewport = useViewport();
@@ -536,15 +543,14 @@ function ResultsView({guided, locale, results, baseResultCount, allResultsHidden
   return (
     <MotionResults replayKey={replayKey} changeKey={shown.map(item=>item.cocktailId).join('|')} style={styles.resultsView} onLayout={event=>{const next=event.nativeEvent.layout.width;if(next>0)setContainerWidth(next);}}>
       <View {...motionData({motionResultsLead: ''})} style={styles.resultsLead}>
-        <Text {...motionData({motionPart:'kicker'})} style={styles.sceneKicker}>YOUR TASTE / IN {shown.length} {shown.length===1?'GLASS':'GLASSES'}</Text>
-        <Heading level={1} style={[styles.resultsTitle,{fontSize:layout.mobile?51:Math.min(97,Math.max(58,viewport.width*.061)),lineHeight:layout.mobile?63:Math.min(116,Math.max(70,viewport.width*.073))}]}>{t(locale, 'guidedResultsTitle')}</Heading>
+        <Text {...motionData({motionPart:'kicker'})} style={styles.resultCaption}>{flowText(locale,shown.length===1?'showingOneMatch':'showingMatches',{count:shown.length})}</Text>
+        <PageHeader latinTitle="Your Matches" localTitle={t(locale,'guidedResultsTitle')} locale={locale} compact/>
         <Text {...motionData({motionPart:'detail'})} style={styles.resultsHint}>{pantryFiltered?guidedFlowText(locale,'makeResultHint'):t(locale, 'guidedResultsHint')}</Text>
         <Text style={styles.resultsVersionNote}>{gr(locale, 'resultIntro')}</Text>
         <SelectionSummary inline query={guided.submitted ?? {}} context={guided.contextSubmitted ?? {}} locale={locale} onEditContext={() => dispatch({type: 'edit', step: 0})} />
         {memorySettings}
         <View style={styles.resultControls}>
           <Text accessibilityLiveRegion="polite" style={styles.resultCount}>{contextActive&&!pantryFiltered ? `${contextText(locale, 'baseResultCount')} · ${baseResultCount}. ${contextText(locale, 'contextPriorityNote')}` : `${t(locale, 'results')} · ${results.length}`}</Text>
-          {skipAction}
           <Pressable accessibilityRole="button" onPress={() => dispatch({type: 'edit'})} style={styles.secondaryAction}><Text style={styles.secondaryActionText}>{t(locale, 'guidedEdit')}</Text></Pressable>
         </View>
       </View>
@@ -553,7 +559,7 @@ function ResultsView({guided, locale, results, baseResultCount, allResultsHidden
           <View style={[styles.resultColumns,{rowGap:layout.rowGap}]}>
             {layout.rows.map((row,rowIndex)=><View key={rowIndex} style={[styles.resultRow,{columnGap:layout.gap}]}>{row.map(({index,top})=>{
               const result=shown[index]!;
-              return <View key={result.cocktailId} style={{paddingTop:top}}><ResultCard result={result} locale={locale} query={guided.submitted ?? {}} contextActive={contextActive} onHide={() => onHide(result.cocktailId)} cardWidth={layout.cardWidth} photoHeight={layout.photoHeight} hero={layout.hero} mobile={layout.mobile} index={index} onPhotoRef={onPhotoRef} photoOpacity={photoOpacity}/></View>;
+              return <View key={result.cocktailId} style={{paddingTop:top}}><ResultCard result={result} locale={locale} query={guided.submitted ?? {}} contextActive={contextActive} onHide={() => onHide(result.cocktailId)} cardWidth={layout.cardWidth} hero={layout.hero} mobile={layout.mobile} index={index}/></View>;
             })}</View>)}
           </View>
           {results.length > 6 ? (
@@ -566,9 +572,9 @@ function ResultsView({guided, locale, results, baseResultCount, allResultsHidden
         <View {...motionData({revealEmpty:''})} style={styles.empty}>
           <Text style={styles.emptyTitle}>{allResultsHidden ? contextText(locale, 'hiddenAllTitle') : pantryFiltered?guidedFlowText(locale,'noMakeTitle'):t(locale, 'noResults')}</Text>
           <Text style={styles.emptyHint}>{allResultsHidden ? contextText(locale, 'hiddenAllHint') : pantryFiltered?guidedFlowText(locale,'noMakeBody'):t(locale, 'guidedEmptyHint')}</Text>
-          {pantryFiltered&&!allResultsHidden?<View style={styles.gateActions}>
-            <Pressable accessibilityRole="link" onPress={()=>router.push('/pantry')} style={styles.primaryAction}><Text style={styles.primaryActionText}>{guidedFlowText(locale,'openPantry')}</Text></Pressable>
-            <Pressable accessibilityRole="button" onPress={()=>dispatch({type:'set-mode',mode:'drink'})} style={styles.secondaryAction}><Text style={styles.secondaryActionText}>{guidedFlowText(locale,'switchDrink')}</Text></Pressable>
+          {pantryFiltered&&!allResultsHidden?<View testID="guided-gate-actions" style={styles.gateActions}>
+            <Pressable accessibilityRole="link" onPress={()=>router.push('/pantry')} style={[styles.primaryAction,styles.gateAction,styles.gatePrimaryAction]}><Text style={styles.primaryActionText}>{guidedFlowText(locale,'openPantry')}</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={()=>dispatch({type:'set-mode',mode:'drink'})} style={[styles.secondaryAction,styles.gateAction]}><Text style={styles.secondaryActionText}>{guidedFlowText(locale,'switchDrink')}</Text></Pressable>
           </View>:null}
           {allResultsHidden ? <Pressable accessibilityRole="button" onPress={()=>{setReplayKey(value=>value+1);onRestore();}} style={styles.secondaryAction}><Text style={styles.secondaryActionText}>{contextText(locale, 'restoreHidden')}</Text></Pressable> : null}
         </View>
@@ -592,12 +598,10 @@ export default function GuidedScreen() {
   const taste=useTaste();
   const pantry=usePantry();
   const owned=useBottles();
-  const canAnimate=useMotionEnabled();
   const [useMemory,setUseMemory]=useState(false);
   const [hiddenResults, setHiddenResults] = useState<string[]>([]);
   const scrollRef = useRef<ScrollView>(null);
-  const resultPhotoRefs=useRef(new Map<string,View>());
-  const {locale, setLocale, unit, setUnit, motionPaused, setMotionPaused, guided, dispatchGuided:commitGuided} = app;
+  const {locale, guided, dispatchGuided:commitGuided} = app;
   const dispatchGuided=useCallback<React.Dispatch<GuidedAction>>((action)=>{
     const names=['香气','口感','酒感','第一口'];
     let label:string|undefined,direction:1|-1=1;
@@ -614,51 +618,41 @@ export default function GuidedScreen() {
     if(label){
       const inQuestion=guided.phase==='choosing'&&guided.mode!==null;
       const kind=label==='遇见'?'results':inQuestion&&['next','skip','back','review'].includes(action.type)?'step':direction<0?'back':'page';
-      if(kind==='results')commitGuided(action);else run(()=>commitGuided(action),{label,direction,kind});
+      if(kind==='results'){
+        scrollRef.current?.scrollTo({y:0,animated:false});
+        commitGuided(action);
+      }else run(()=>commitGuided(action),{label,direction,kind});
     }else commitGuided(action);
   },[commitGuided,guided.step,guided.phase,guided.mode,run]);
   const previousPhaseRef=useRef(guided.phase);
-  const registerResultPhoto=useCallback((cocktailId:string,node:View|null)=>{
-    if(node)resultPhotoRefs.current.set(cocktailId,node);
-    else resultPhotoRefs.current.delete(cocktailId);
-  },[]);
-  const {width, height} = useViewport();
-  const reduceMotion = useReduceMotion();
+  const {width} = useViewport();
   const focused = useIsFocused();
-  const compact = isCompactViewport({width, height});
-  const screenPaused = !canAnimate || !focused;
+  const compact = width<=editorialLayout.phoneMax;
+  const gutter=compact?20:width>=editorialLayout.wideMin?64:36;
   const mode=guided.mode===undefined?'drink':guided.mode;
   const ownedPantry=useMemo(()=>mergeOwnedPantry(pantry.pantry,bottles.filter(bottle=>owned.ids.includes(bottle.id))),[pantry.pantry,owned.ids]);
   const access=pantryAccess(pantry,owned,ownedPantry.ingredientIds.length);
   const gate=mode==='make'&&needsPantryPrompt(access,Boolean(guided.pantryFallback));
   const pantryFiltered=mode==='make'&&access==='ready';
   const fallbackActive=mode==='make'&&access==='empty'&&guided.pantryFallback;
-  const submitted = guided.submitted ?? emptySubmittedQuery;
-  const resultsReady = guided.phase !== 'choosing';
-  const contextActive = Boolean(guided.contextSubmitted?.occasion || guided.contextSubmitted?.season);
-  const rankedResults:GuidedResult[] = useMemo(() => {
-    // Draft choices never need a catalogue search. Compute the real submitted
-    // recipe versions once, and retain that result through revealing/results.
-    if (!resultsReady) return [];
-    const tasteState=useMemory&&taste.hydrated?taste.savedState:emptyTasteState();
+  const choosing=guided.phase==='choosing';
+  const query=choosing?guided.draft:guided.submitted??emptySubmittedQuery;
+  const context=(choosing?guided.contextDraft:guided.contextSubmitted)??emptyContext;
+  const contextActive=Boolean(context.occasion||context.season);
+  const canRank=mode!==null&&!gate;
+  const tasteState=useMemory&&taste.hydrated?taste.savedState:noTasteMemory;
+  const tasteRanker=useMemo(()=>canRank?prepareTasteRanking(catalogue,tasteState):undefined,[canRank,tasteState]);
+  const rankedResults:GuidedResult[]=useMemo(()=>{
+    if(!tasteRanker)return [];
     return pantryFiltered
-      ? rankForPantry(catalogue,{...submitted,locale},tasteState,guided.contextSubmitted??{},contextEvidence,ownedPantry)
-      : rankForContext(catalogue,{...submitted,locale},tasteState,guided.contextSubmitted??{},contextEvidence);
-  }, [resultsReady,guided.contextSubmitted, locale, submitted, taste.hydrated, taste.savedState, useMemory,pantryFiltered,ownedPantry]);
-  const orderedResults = useMemo(
-    () => pantryFiltered ? diversifyPantryResults(catalogue,rankedResults as ReturnType<typeof rankForPantry>,6) : contextActive ? diversifyContextResults(catalogue, rankedResults, 6) : rankedResults,
-    [contextActive, rankedResults,pantryFiltered],
-  );
-  const results = useMemo(
-    () => orderedResults.filter((result) => !hiddenResults.includes(result.cocktailId)),
-    [hiddenResults, orderedResults],
-  );
-  const resultIds = useMemo(() => results.slice(0, 6).map((result) => result.cocktailId), [results]);
-  const revealCandidates=useMemo(()=>resultIds.flatMap(id=>{
-    const cocktail=catalogue.cocktails.find(item=>item.id===id);
-    return cocktail?[{...cocktail,asset:media[cocktail.id]}]:[];
-  }),[resultIds]);
-  const revealMotionAllowed=app.preferencesHydrated&&app.preferenceStorageAvailable&&!motionPaused&&!reduceMotion;
+      ?rankForPantry(catalogue,{...query,locale},tasteState,context,contextEvidence,ownedPantry,tasteRanker)
+      :rankForContext(catalogue,{...query,locale},tasteState,context,contextEvidence,undefined,tasteRanker);
+  },[locale,query,context,tasteState,tasteRanker,pantryFiltered,ownedPantry]);
+  const orderedResults=useMemo(()=>
+    pantryFiltered?diversifyPantryResults(catalogue,rankedResults as ReturnType<typeof rankForPantry>,6)
+      :contextActive?diversifyContextResults(catalogue,rankedResults,6):rankedResults,
+  [rankedResults,contextActive,pantryFiltered]);
+  const results=useMemo(()=>orderedResults.filter(result=>!hiddenResults.includes(result.cocktailId)),[orderedResults,hiddenResults]);
   const memorySettings = (
     <>
       <TasteMemorySettings
@@ -687,21 +681,28 @@ export default function GuidedScreen() {
   }, [guided.phase,mode]);
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
-      <ScrollView {...motionData({nightScroll: ''})} ref={scrollRef} style={stableWebScrollGutter} contentContainerStyle={[styles.page,{paddingHorizontal:width*(compact ? 0.07 : 0.065)}]} keyboardShouldPersistTaps="handled">
+    <SafeAreaView style={styles.screen} edges={['bottom']}>
+      <ScrollView {...motionData({nightScroll: ''})} ref={scrollRef} style={stableWebScrollGutter} contentContainerStyle={[styles.page,{paddingHorizontal:gutter}]} keyboardShouldPersistTaps="handled">
         <View style={styles.shell}>
-          <BrandToolbar {...{locale, setLocale, unit, setUnit, motionPaused, setMotionPaused}} showUnits={false} />
           <MotionTransition changeKey={`${mode}:${gate}:${guided.phase==='choosing'?`choosing:${guided.step}`:'reveal-results'}`} kind="step" disabled={!focused}>
           {mode!==null?<View {...motionData({motionPart:'detail',motionModeBar:''})} style={styles.modeBar}>
             <Text style={styles.modeBarName}>{guidedFlowText(locale,mode)}</Text>
-            <Pressable accessibilityRole="button" onPress={()=>dispatchGuided({type:'set-mode',mode:null})} style={styles.modeChange}><Text style={styles.secondaryActionText}>{guidedFlowText(locale,'changeMode')}</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={()=>dispatchGuided({type:'set-mode',mode:choosing&&mode==='drink'?'make':null})} style={styles.modeChange}>
+              <Text style={styles.secondaryActionText}>{choosing&&mode==='drink'?flowText(locale,'makeInstead'):guidedFlowText(locale,'changeMode')}</Text>
+            </Pressable>
           </View>:null}
           {fallbackActive?<Text accessibilityLiveRegion="polite" style={styles.fallbackNote}>{guidedFlowText(locale,'fallbackNote')}</Text>:null}
           {mode===null?<ModeChoice locale={locale} dispatch={dispatchGuided} compact={compact}/>:gate?
             <PantryGate locale={locale} access={access} onContinue={()=>dispatchGuided({type:'allow-pantry-fallback'})} onDrink={()=>dispatchGuided({type:'set-mode',mode:'drink'})} onRetry={()=>{void pantry.retry();void (owned.error==='write'?owned.retrySave():owned.load());}}/>:
           (
-            <GuidedReveal choosing={guided.phase==='choosing'} revealing={guided.phase==='revealing'} motionAllowed={revealMotionAllowed} activeWindow={focused} locale={locale} candidates={revealCandidates} resultPhotoRefs={resultPhotoRefs} onFinish={()=>dispatchGuided({type:'finish'})} departure={<ChoosingView guided={guided} dispatch={dispatchGuided} locale={locale} compact={compact} motionPaused={screenPaused} reduceMotion={reduceMotion} memorySettings={memorySettings}/>}>
-              {(photoOpacity,skipAction)=><ResultsView skipAction={skipAction} guided={guided} locale={locale} results={results} baseResultCount={rankedResults.length} allResultsHidden={rankedResults.length > 0 && results.length === 0} compact={compact} dispatch={dispatchGuided} onHide={(cocktailId) => setHiddenResults((current) => current.includes(cocktailId) ? current : [...current, cocktailId])} onRestore={() => setHiddenResults([])} memorySettings={memorySettings} pantryFiltered={pantryFiltered} onPhotoRef={registerResultPhoto} photoOpacity={photoOpacity}/>}
+            <GuidedReveal choosing={choosing} revealing={guided.phase==='revealing'} activeWindow={focused} locale={locale}
+              onFinish={()=>dispatchGuided({type:'finish'})}
+              departure={<ChoosingView guided={guided} dispatch={dispatchGuided} locale={locale} compact={compact}
+                memorySettings={memorySettings} match={orderedResults[0]} count={rankedResults.length}/>}>
+              <ResultsView guided={guided} locale={locale} results={results} baseResultCount={rankedResults.length}
+                allResultsHidden={rankedResults.length>0&&results.length===0} dispatch={dispatchGuided}
+                onHide={cocktailId=>setHiddenResults(current=>[...current,cocktailId])} onRestore={()=>setHiddenResults([])}
+                memorySettings={memorySettings} pantryFiltered={pantryFiltered}/>
             </GuidedReveal>
           )}
           </MotionTransition>
@@ -712,92 +713,100 @@ export default function GuidedScreen() {
   );
 }
 
+const strengthNotes={none:'strengthNone',low:'strengthLow',medium:'strengthMedium',strong:'strengthStrong'} as const;
 const styles = StyleSheet.create({
-  modeIntro:{width:'100%',maxWidth:1000,alignSelf:'flex-start',paddingTop:70,paddingBottom:40},
+  entrySpread:{flexDirection:'row',alignItems:'flex-start',gap:44},
+  entryPhoto:{width:'43%',alignSelf:'flex-start',marginTop:25},
+  matchSide:{width:'43%',alignSelf:'flex-start',position:'sticky',top:12} as never,
+  optionDot:{width:13,height:13,borderRadius:7,flexShrink:0},
+  selectionSummary:{color:colors.secondary,fontSize:editorialType.control,lineHeight:22},
+  pillRow:{flexDirection:'row',gap:8,alignItems:'stretch'},
+  pill:{flex:1},
+  modeIntro:{flex:1,minWidth:0,width:'100%',maxWidth:1000,alignSelf:'flex-start',paddingTop:70,paddingBottom:40},
   modeIntroCompact:{paddingTop:30},
-  sceneKicker:{color:colors.muted,fontSize:9,lineHeight:15,letterSpacing:2.2},
-  modeTitle:{color:colors.text,fontFamily:serif,fontWeight:'400',maxWidth:810,marginTop:28,marginBottom:16,letterSpacing:-2},
+  resultCaption:{color:colors.muted,fontSize:editorialType.metadata,lineHeight:19},
   modeChoices:{width:'100%',maxWidth:560,marginTop:48,marginBottom:24},
   modeChoicesCompact:{marginTop:40},
   modeChoice:{position:'relative',paddingVertical:20,minHeight:100,borderBottomWidth:1,borderBottomColor:colors.border},
   modeEntryLine:{flexDirection:'row',alignItems:'center',gap:18},
-  modeIndex:{color:colors.amber,fontSize:12,fontFamily:serif,width:28},
+  modeIndex:{color:colors.accent,fontSize:editorialType.control,fontFamily:serif,width:28},
   modeArrow:{color:colors.accent,fontSize:23},
   modeArrowTrack:{width:38,height:38,marginLeft:'auto',borderRadius:19,borderWidth:1,borderColor:colors.border,alignItems:'center',justifyContent:'center'},
   modeRule:{position:'absolute',left:0,right:0,bottom:-1,height:1,backgroundColor:colors.accent,transform:[{scaleX:0}],transformOrigin:'left center'} as never,
-  modeHint:{color:colors.muted,fontSize:12,lineHeight:19,marginTop:9,marginLeft:46},
+  modeHint:{color:colors.muted,fontSize:editorialType.control,lineHeight:19,marginTop:9,marginLeft:46},
   modeName:{fontFamily:serif,fontSize:31,lineHeight:40,color:colors.text},
   modeBar:{flexDirection:'row',alignItems:'center',gap:25,marginTop:4,minHeight:28},
-  modeBarName:{color:colors.accent,fontSize:11},
-  modeChange:{minHeight:28,justifyContent:'center',paddingHorizontal:0},
-  gateActions:{flexDirection:'row',flexWrap:'wrap',gap:12,marginTop:12},
-  fallbackNote:{color:colors.amber,fontSize:13,lineHeight:21,paddingVertical:12},
+  modeBarName:{color:colors.accent,fontSize:editorialType.metadata},
+  modeChange:{minHeight:44,justifyContent:'center',paddingHorizontal:0},
+  gateActions:{flexDirection:'row',alignItems:'stretch',maxWidth:660,gap:12,marginTop:12},
+  gateAction:{flex:1,minWidth:44,marginLeft:0,paddingVertical:7,paddingHorizontal:12,justifyContent:'center',borderWidth:1,borderColor:colors.controlBorder,borderRadius:radii.pill},
+  gatePrimaryAction:{borderColor:colors.accent},
+  fallbackNote:{color:colors.accent,fontSize:13,lineHeight:21,paddingVertical:12},
   ownedSummary:{gap:6,paddingVertical:12,borderTopWidth:1,borderTopColor:colors.border,marginTop:14},
-  ownedHeading:{color:colors.accent,fontSize:13,fontWeight:'700'},
-  ownedText:{color:colors.text,fontSize:13,lineHeight:21},
-  ownedNote:{color:colors.muted,fontSize:12,lineHeight:19},
+  ownedHeading:{color:colors.accent,fontSize:editorialType.control,fontWeight:'700'},
+  ownedText:{color:colors.text,fontSize:editorialType.control,lineHeight:21},
+  ownedNote:{color:colors.muted,fontSize:editorialType.control,lineHeight:19},
   resultControls: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, marginTop: 30, paddingBottom:16,borderBottomWidth:1,borderBottomColor:colors.border,width: '100%'},
-  resultCount: {color: colors.secondary, fontSize: 11,lineHeight:18},
+  resultCount: {color: colors.secondary, fontSize: editorialType.metadata,lineHeight:18},
   memorySettings: {width: '100%', marginTop: 18, paddingVertical:16, gap: 10, borderTopWidth:1,borderTopColor:colors.border},
   memorySettingsCompact: {marginTop: 14, paddingVertical:12, gap: 8},
   memorySettingsHeading: {minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12},
-  memorySettingsTitle: {color: colors.text, fontSize: 14, fontWeight: '800'},
+  memorySettingsTitle: {color: colors.text, fontSize: editorialType.control, fontWeight: '800'},
   memorySettingsGlyph: {color: colors.accent, fontFamily: serif, fontSize: 22, lineHeight: 24},
   memoryControls: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10},
-  memoryToggle: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderWidth: 1, borderColor: colors.border, borderRadius:2},
-  memoryToggleActive: {borderColor: colors.accent, backgroundColor: 'rgba(181,198,169,0.07)'},
-  memoryToggleText: {color: colors.secondary, fontSize: 13, fontWeight: '700'},
+  memoryToggle: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderWidth: 1, borderColor: colors.controlBorder, borderRadius:radii.pill},
+  memoryToggleActive: {borderColor: colors.accent, backgroundColor: colors.accentSoft},
+  memoryToggleText: {color: colors.secondary, fontSize: editorialType.control, fontWeight: '700'},
   memoryToggleTextActive: {color: colors.text},
   memoryManage: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 4},
-  memoryManageText: {color: colors.accent, fontSize: 13, fontWeight: '700'},
+  memoryManageText: {color: colors.accent, fontSize: editorialType.control, fontWeight: '700'},
   memoryHint: {color: colors.secondary, fontSize: 13, lineHeight: 20},
   memoryStatus: {color: colors.muted, fontSize: 12, lineHeight: 18},
   memoryLoading: {alignSelf: 'center', color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 12},
-  memoryNotice: {width: '100%', marginTop: 14, padding: 14, gap: 10, borderWidth: 1, borderColor: colors.amber, borderRadius: radii.medium, backgroundColor: colors.panel},
+  memoryNotice: {width: '100%', marginTop: 14, padding: 14, gap: 10, borderWidth: 1, borderColor: colors.accent, borderRadius: radii.medium, backgroundColor: colors.panel},
   memoryNoticeText: {color: colors.text, fontSize: 13, lineHeight: 20},
-  memoryRetry: {alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: colors.amber, borderRadius: radii.pill},
-  memoryRetryText: {color: colors.amber, fontSize: 13, fontWeight: '800'},
+  memoryRetry: {alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: colors.accent, borderRadius: radii.pill},
+  memoryRetryText: {color: colors.accent, fontSize: editorialType.control, fontWeight: '800'},
   screen: {flex: 1, backgroundColor: 'transparent'},
   page: {minHeight: '100%', paddingHorizontal: 24, paddingBottom: 56},
   shell: {width: '100%', maxWidth: 1500, alignSelf: 'center'},
-  chooseLayout: {flexDirection: 'row', gap: 28, alignItems: 'stretch', paddingTop: 20},
+  chooseLayout: {flexDirection: 'row', gap: 44, alignItems: 'stretch', paddingTop: 20},
   chooseLayoutShort:{paddingTop:0},
   chooseLayoutCompact: {flexDirection: 'column', gap: 12, paddingTop: 8},
-  glassCompact: {height: 280, marginBottom: 16},
   questionPane: {flex: 1, maxWidth:920,minWidth: 0},
   questionPaneShort:{paddingVertical:0},
   questionPaneCompact: {paddingVertical: 0, paddingBottom: 20},
-  atmosphereSpace: {width:'34%',maxWidth:500},
   stepLine: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12},
-  progressLine:{width:'100%',maxWidth:860,flexDirection:'row',alignItems:'flex-start',gap:24},
+  progressLine:{width:'100%',maxWidth:860,flexDirection:'row',alignItems:'flex-start',gap:13},
+  progressLineCompact: {flexDirection: 'column', gap: 2},
   stepNumber: {color: colors.accent, fontFamily:Platform.OS==='web'?'Georgia, serif':Platform.OS==='ios'?'Georgia':'serif',fontStyle:'italic',fontSize:27,lineHeight:35},
-  stepTotal:{color:colors.muted,fontSize:11,fontStyle:'normal'},
-  progress: {position:'relative',flex:1,flexDirection: 'row', gap: 16},
-  progressStep: {flex: 1, minWidth: 0, minHeight: 35, justifyContent: 'flex-start', opacity: 0.7},
+  stepTotal:{color:colors.muted,fontSize:editorialType.metadata,fontStyle:'normal'},
+  progress: {position:'relative',flex:1,width:'100%',flexDirection: 'row', gap: 8},
+  progressStep: {flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'flex-start', opacity: 0.7},
   progressStepReached: {opacity: 1},
   progressSegment: {height: 1, width: '100%', backgroundColor: colors.border},
   progressSegmentActive: {backgroundColor: colors.accent},
-  progressSegmentCurrent: {height: 1, backgroundColor: colors.amber},
-  progressLabelLine: {flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 34, paddingTop: 3},
-  progressIndex: {color: colors.muted, fontFamily: serif, fontSize: 11},
-  progressLabel: {flexShrink: 1, color: colors.muted, fontSize: 10},
+  progressSegmentCurrent: {height: 1, backgroundColor: colors.accent},
+  progressLabelLine: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 5, rowGap: 0, minHeight: 34, paddingTop: 3},
+  progressIndex: {color: colors.muted, fontFamily: serif, fontSize: editorialType.control},
+  progressLabel: {maxWidth: '100%', flexShrink: 1, color: colors.muted, fontSize: editorialType.control},
   progressTextReached: {color: colors.secondary},
-  progressEdit: {color: colors.amber, fontSize: 11},
+  progressEdit: {color: colors.accent, fontSize: editorialType.control},
   progressCompact: {marginBottom: 0},
   questionTitle: {color: colors.text, fontFamily: serif, fontSize: 56, lineHeight: 70, letterSpacing: -1.8,fontWeight:'400',marginTop:24,marginBottom:11},
   questionTitleShort:{fontSize:45,lineHeight:55,marginTop:14,marginBottom:8},
   questionTitleCompact: {fontSize: 38, lineHeight: 46, letterSpacing: -1.2,marginTop:16,marginBottom:8},
-  questionHint: {color: colors.muted, fontSize: 12, lineHeight: 20, maxWidth: 710},
-  questionHintShort:{fontSize:11,lineHeight:18},
-  questionHintCompact:{fontSize:11,lineHeight:20},
-  selectionHint: {color: colors.muted, fontSize: 12, lineHeight: 20,marginBottom:23},
-  selectionHintShort:{fontSize:11,lineHeight:18,marginBottom:12},
+  questionHint: {fontFamily: typography.body, color: colors.muted, fontSize: editorialType.metadata, lineHeight: 20, maxWidth: 710},
+  questionHintShort:{fontSize:editorialType.metadata,lineHeight:18},
+  questionHintCompact:{fontSize:editorialType.metadata,lineHeight:20},
+  selectionHint: {fontFamily: typography.body, color: colors.muted, fontSize: editorialType.metadata, lineHeight: 20,marginBottom:23},
+  selectionHintShort:{fontSize:editorialType.metadata,lineHeight:18,marginBottom:12},
   options: {width:'100%',maxWidth:820,flexDirection: 'row', flexWrap: 'wrap', columnGap:'4%',rowGap:0,minHeight:276,alignContent:'flex-start'},
   optionsShort:{minHeight:228},
-  optionsCompact: {minHeight:240},
+  optionsCompact: {minHeight:0,columnGap:'4%'},
   option: {position:'relative',width: '48%', minHeight: 92, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14,paddingLeft:0,paddingRight:10,borderBottomWidth: 1, borderBottomColor: colors.border},
   optionShort:{minHeight:76,paddingVertical:10},
-  optionCompact: {minHeight: 80, gap: 5, paddingVertical: 14, paddingHorizontal: 0},
+  optionCompact: {minHeight: 61, gap: 7, paddingVertical: 9, paddingHorizontal: 0},
   optionSelected: {backgroundColor: 'transparent',borderBottomColor:colors.accent},
   optionAccentRule:{position:'absolute',left:-11,top:29,width:2,height:24,backgroundColor:colors.accent},
   optionAccentRuleCompact:{left:-7,top:24,height:22},
@@ -805,94 +814,93 @@ const styles = StyleSheet.create({
   optionIndicator: {width: 25, height: 25,flexShrink:0, borderRadius: 13, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center'},
   optionIndicatorCompact:{width:20,height:20,borderRadius:10},
   optionIndicatorSelected: {borderColor: colors.accent,backgroundColor:colors.accent},
-  optionCheck: {color: colors.accent, fontSize: 12, fontWeight: '600'},
-  optionCheckSelected:{color:colors.background},
+  optionCheck: {color: colors.accent, fontSize: editorialType.control, fontWeight: '600'},
+  optionCheckSelected:{color:colors.onAccent},
   optionCopy: {flex: 1},
   optionTitleLine: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 7, rowGap: 2},
   optionLabel: {color: colors.text,fontFamily:serif, fontSize: 29,lineHeight:38,fontWeight:'400',flexShrink: 1, maxWidth: '100%'},
   optionLabelSmall:{fontSize:25,lineHeight:33},
   optionLabelSelected: {color: colors.text},
   selectedBadge: {display:'none'},
-  optionNote: {color: colors.muted, fontSize: 11, lineHeight: 17, marginTop: 5},
-  optionNoteSmall:{fontSize:10,lineHeight:16,marginTop:3},
+  optionNote: {color: colors.muted, fontSize: editorialType.control, lineHeight: 17, marginTop: 5},
+  optionNoteSmall:{fontSize:editorialType.control,lineHeight:16,marginTop:3},
   optionNoteSelected: {color: colors.secondary},
   selectionFeedback: {position:'absolute',width:1,height:1,overflow:'hidden',opacity:0},
   exclusions: {marginTop: 26, paddingTop: 20, borderTopWidth: 1, borderTopColor: colors.border},
   exclusionsCompact: {marginTop: 17, paddingTop: 14},
-  exclusionHeading: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12},
-  exclusionTitle: {color: colors.text, fontSize: 15, fontWeight: '700'},
-  optional: {color: colors.muted, fontSize: 12},
+  exclusionHeading: {minHeight: 44, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12},
+  exclusionTitle: {color: colors.text, fontSize: editorialType.control, fontWeight: '700'},
+  optional: {color: colors.muted, fontSize: editorialType.control},
   exclusionChips: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12},
-  exclusionChip: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 13, borderBottomWidth:1,borderBottomColor:colors.border},
-  exclusionChipActive: {backgroundColor:'rgba(181,198,169,0.08)',borderBottomColor:colors.accent},
-  exclusionChipText: {color: colors.secondary, fontSize: 13, fontWeight: '600'},
+  exclusionChip: {minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13, borderBottomWidth:1,borderBottomColor:colors.border},
+  exclusionChipActive: {backgroundColor:colors.accentSoft,borderBottomColor:colors.accent},
+  exclusionChipText: {color: colors.secondary, fontSize: editorialType.control, fontWeight: '600'},
   exclusionChipTextActive: {color: colors.accent},
   summary: {width: '100%', marginTop: 20, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 14,minHeight:74},
   summaryCompact: {marginTop: 14, paddingTop: 0},
-  summaryInline:{maxWidth:820,flexDirection:'row',alignItems:'flex-start',gap:18,marginTop:14,minHeight:36,borderTopWidth:0,paddingTop:0},
-  summaryGroupsInline:{flex:1,paddingTop:0,columnGap:13,rowGap:4},
-  summaryLabel: {color: colors.muted, fontSize: 10,textTransform: 'uppercase', letterSpacing: 1.8},
+  summaryInline:{maxWidth:820,flexWrap:'wrap',flexDirection:'row',alignItems:'flex-start',gap:18,marginTop:14,minHeight:36,borderTopWidth:0,paddingTop:0},
+  summaryGroupsInline:{flex:1,minWidth:0,paddingTop:0,columnGap:13,rowGap:4},
+  summaryLabel: {maxWidth:'100%',flexShrink:1,color: colors.muted, fontSize: editorialType.metadata,textTransform: 'uppercase', letterSpacing: 1.8},
   summaryGroups: {flexDirection: 'row', flexWrap: 'wrap', columnGap:22,rowGap:12,paddingTop: 11},
-  summaryGroup: {minWidth: 90,paddingRight:18,borderRightWidth:1,borderRightColor:colors.border},
-  summaryGroupName: {color: colors.muted, fontSize: 9,letterSpacing: 1, textTransform: 'uppercase'},
+  summaryGroup: {maxWidth:'100%',minWidth: 0,paddingRight:18,borderRightWidth:1,borderRightColor:colors.border},
+  summaryGroupName: {color: colors.muted, fontSize: editorialType.metadata,letterSpacing: 1, textTransform: 'uppercase'},
   summaryItems: {flexDirection: 'row', flexWrap: 'wrap',gap:6,paddingTop:5},
-  summaryItem: {color: colors.accent, fontSize: 12,lineHeight:20},
+  summaryItem: {color: colors.accent, fontSize: editorialType.metadata,lineHeight:20},
   summaryEdit: {minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', paddingHorizontal: 2, marginTop: 3},
-  summaryEditText: {color: colors.amber, fontSize: 12, lineHeight: 18, fontWeight: '700', textDecorationLine: 'underline'},
+  summaryEditText: {color: colors.accent, fontSize: editorialType.control, lineHeight: 18, fontWeight: '700', textDecorationLine: 'underline'},
   summaryOpen: {color: colors.secondary, fontSize: 13, paddingVertical: 7},
-  stepActions: {width:'100%',maxWidth:820,flexDirection: 'row', alignItems: 'center', gap: 25, marginTop: 18,paddingTop:21,borderTopWidth:1,borderTopColor:colors.border},
+  stepActions: {width:'100%',maxWidth:820,gap: 12, marginTop: 18,paddingTop:21,borderTopWidth:1,borderTopColor:colors.border},
   stepActionsShort:{marginTop:8,paddingTop:14},
   stepActionsCompact: {flexWrap: 'wrap',gap:14,marginTop:12,paddingTop:14},
-  fixedActions: {paddingHorizontal: 24, paddingTop: 0, paddingBottom: 16, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: 'rgba(16,23,20,0.96)'},
-  secondaryAction: {minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12,borderBottomWidth:1,borderBottomColor:colors.border},
+  fixedActions: {paddingHorizontal: 24, paddingTop: 0, paddingBottom: 16, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.panel},
+  secondaryAction: {minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12,borderBottomWidth:1,borderBottomColor:colors.controlBorder},
   secondaryActionCompact: {minWidth:44,paddingHorizontal:0},
-  secondaryActionText: {color: colors.secondary, fontSize: 14, fontWeight: '700'},
+  secondaryActionText: {textAlign:'center',color: colors.secondary, fontSize: editorialType.control, fontWeight: '700'},
   skipAction: {minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10},
   skipActionCompact: {paddingHorizontal:0},
-  skipActionText: {color: colors.accent, fontSize: 14, fontWeight: '700'},
-  primaryAction: {minWidth: 180, minHeight: 48,marginLeft:'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 30, paddingHorizontal: 26,borderRadius:2, backgroundColor: colors.accent},
+  skipActionText: {color: colors.accent, fontSize: editorialType.control, fontWeight: '700'},
+  primaryAction: {minWidth: 180, minHeight: 48,marginLeft:'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, paddingHorizontal: 20,borderRadius:radii.pill,maxWidth:'100%', backgroundColor: colors.accent},
   primaryActionCompact: {minWidth:128,minHeight:48,paddingHorizontal:16,gap:14},
-  primaryActionText: {color: colors.background, fontSize: 14, fontWeight: '800'},
-  primaryArrow: {color: colors.background, fontSize: 19},
+  primaryActionText: {flexShrink:1,textAlign:'center',color: colors.onAccent, fontSize: editorialType.control, fontWeight: '800'},
+  primaryArrow: {color: colors.onAccent, fontSize: 19},
   pressed: {opacity: 0.72},
   resultsView: {width:'100%',maxWidth:1260,alignSelf:'center',paddingTop:35},
   resultsLead: {width:'100%',marginBottom:22},
-  resultsTitle: {color: colors.text, fontFamily: serif, fontSize: 97, lineHeight: 116, marginTop: 14,marginBottom:10,letterSpacing:-2,fontWeight:'400'},
-  resultsHint: {color: colors.muted, fontSize: 12, lineHeight: 20},
-  resultsVersionNote: {color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 7},
+  resultsHint: {fontFamily: typography.body, color: colors.muted, fontSize: editorialType.metadata, lineHeight: 20},
+  resultsVersionNote: {color: colors.muted, fontSize: editorialType.metadata, lineHeight: 18, marginTop: 7},
   resultColumns: {width:'100%'},
   resultRow:{width:'100%',flexDirection:'row',justifyContent:'center',alignItems:'flex-start'},
   resultColumnsCompact: {gap: 12},
   resultWrap: {minWidth: 0, flexGrow: 0, flexShrink: 0},
-  resultCard: {overflow: 'hidden',borderBottomWidth:1,borderBottomColor:colors.border},
+  resultCard: {borderBottomWidth:1,borderBottomColor:colors.border},
   resultCopy: {minWidth:0,paddingTop:15,paddingBottom:22},
   resultCardHero:{flexDirection:'row',alignItems:'center',gap:42,paddingBottom:24},
   resultPhoto:{position:'relative'},
   resultPhotoHero:{width:'48%',flexShrink:0},
   resultCopyHero:{flex:1,paddingTop:0,paddingBottom:0},
-  resultNumber:{position:'absolute',top:10,left:15,color:colors.text,fontFamily:Platform.OS==='web'?'Georgia, serif':Platform.OS==='ios'?'Georgia':'serif',fontStyle:'italic',fontSize:19,lineHeight:25,textShadowColor:colors.background,textShadowRadius:9},
-  resultMeta: {color: colors.muted, fontSize: 10, lineHeight:16,letterSpacing:1},
+  resultNumber:{position:'absolute',top:10,left:15,color:colors.text,backgroundColor:colors.panel,paddingHorizontal:6,fontFamily:typography.latinDisplay,fontStyle:'italic',fontSize:17,lineHeight:24},
+  resultMeta: {color: colors.muted, fontSize: editorialType.control, lineHeight:16,letterSpacing:1},
   resultName: {color: colors.text, fontFamily: serif, fontSize: 27, lineHeight: 36, marginTop: 5,fontWeight:'400'},
   resultNameMobile:{fontSize:21,lineHeight:28},
   resultNameHero:{fontSize:48,lineHeight:59,marginTop:10,marginBottom:6},
-  resultDescription: {color: colors.secondary, fontSize: 12, lineHeight: 20, marginTop: 7},
+  resultDescription: {color: colors.secondary, fontSize: editorialType.control, lineHeight: 20, marginTop: 7},
   matchPanel: {marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border},
-  matchTitle: {color: colors.amber, fontSize: 11, fontWeight: '800', letterSpacing: 0.7, textTransform: 'uppercase'},
+  matchTitle: {color: colors.accent, fontSize: editorialType.control, fontWeight: '800', letterSpacing: 0.7, textTransform: 'uppercase'},
   matchChips: {flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8},
-  matchChip: {color: colors.accent, fontSize: 12, lineHeight: 17, paddingVertical: 4, paddingRight:8},
-  matchOpen: {color: colors.secondary, fontSize: 12, lineHeight: 18, marginTop: 7},
-  avoidedText: {color: colors.muted, fontSize: 11, lineHeight: 17, marginTop: 8},
-  resultLink: {color: colors.accent, fontSize: 14, fontWeight: '700', marginTop: 15},
+  matchChip: {color: colors.accent, fontSize: editorialType.control, lineHeight: 17, paddingVertical: 4, paddingRight:8},
+  matchOpen: {color: colors.secondary, fontSize: editorialType.control, lineHeight: 18, marginTop: 7},
+  avoidedText: {color: colors.muted, fontSize: editorialType.control, lineHeight: 17, marginTop: 8},
+  resultLink: {color: colors.accent, fontSize: editorialType.control, fontWeight: '700', marginTop: 15},
   resultCredit: {color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 6, marginHorizontal: 4},
   resultCredits: {minHeight: 38, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5, paddingHorizontal: 4},
   resultCreditDivider: {color: colors.muted, fontSize: 12},
   recipeSource: {alignSelf: 'flex-start', minHeight: 34, justifyContent: 'center', paddingHorizontal: 4},
   hideResult: {alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, marginTop: 2},
-  hideResultText: {color: colors.secondary, fontSize: 12, lineHeight: 18, textDecorationLine: 'underline'},
+  hideResultText: {color: colors.secondary, fontSize: editorialType.control, lineHeight: 18, textDecorationLine: 'underline'},
   showAll: {alignSelf: 'center', minHeight: 48, justifyContent: 'center', paddingHorizontal: 22, marginTop: 28, borderBottomWidth: 1, borderBottomColor: colors.border},
-  showAllText: {color: colors.text, fontSize: 14, fontWeight: '700'},
+  showAllText: {color: colors.text, fontSize: editorialType.control, fontWeight: '700'},
   empty: {minHeight: 270, alignItems: 'center', justifyContent: 'center', padding: 30, borderWidth: 1, borderColor: colors.border, borderRadius: radii.large},
   emptyTitle: {color: colors.text, fontFamily: serif, fontSize: 28, textAlign: 'center'},
-  emptyHint: {color: colors.secondary, fontSize: 14, lineHeight: 21, textAlign: 'center', maxWidth: 440, marginVertical: 12},
+  emptyHint: {color: colors.secondary, fontSize: editorialType.control, lineHeight: 21, textAlign: 'center', maxWidth: 440, marginVertical: 12},
   resultActions: {flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 34},
 });

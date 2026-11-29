@@ -3,7 +3,7 @@ import {StyleSheet, Text, View} from 'react-native';
 import type {Locale} from '../../../domain/contracts';
 import type {LabVersion} from '../../../domain/lab/types';
 import {labRefinementText} from '../../../i18n/lab-refinement';
-import {colors, radii} from '../../../theme/tokens';
+import {colors, editorialType, radii} from '../../../theme/tokens';
 import {Action, Panel, ws} from '../ui';
 import {initialVersionSelection, reconcileVersionSelection} from './selection';
 import {VersionComparisonTable} from './VersionComparisonTable';
@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   summary: {gap: 10},
   summaryRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12},
   summaryLabel: {flex: 1, color: colors.secondary, fontSize: 14, lineHeight: 21},
-  badge: {overflow: 'hidden', borderRadius: radii.small, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 5, fontSize: 11, lineHeight: 16, fontWeight: '700'},
-  shared: {color: colors.accent, borderColor: colors.accentDark, backgroundColor: colors.background},
-  differs: {color: colors.text, borderColor: colors.border, backgroundColor: colors.raised},
+  badge: {overflow: 'hidden', borderRadius: radii.small, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 5, fontSize: editorialType.dataLabel, lineHeight: 20, fontWeight: '700'},
+  shared: {color: colors.muted, borderColor: colors.border, backgroundColor: colors.background},
+  differs: {color: colors.accent, borderColor: colors.accent, backgroundColor: colors.accentSoft},
 });

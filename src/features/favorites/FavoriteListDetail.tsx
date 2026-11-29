@@ -1,7 +1,9 @@
+import {Heading} from '../navigation/Heading';
+import {FavoriteListCover} from './FavoriteListCover';
 import {motionData} from '../motion/attributes';
 import {MotionModal} from '../motion/primitives';
 import {recipeDisplayName} from '../../content/localization/display';
-import {CocktailOriginalName} from '../names/OriginalName';
+import {DrinkName,CocktailOriginalName} from '../names/OriginalName';
 import {plainVersionLabel} from '../recipe/versionLabel';
 import React, {useMemo, useState} from 'react';
 import {KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
@@ -93,13 +95,13 @@ function ManageListModal({list, locale, visible, onClose, onDeleted}: {list: Fav
         </ScrollView> : <View style={{gap: 12}}>
           <Text style={styles.emptyTitle}>{favoriteListText(locale, 'deleteListTitle')}</Text>
           <Text style={styles.modalHint}>{favoriteListText(locale, 'deleteListBody')}</Text>
-          <View style={styles.modalActions}>
+          <View testID="favorite-modal-actions" style={styles.modalActions}>
             <Pressable accessibilityRole="button" disabled={busy || favorites.saving} onPress={() => void mutate(async () => {
               const result = await favorites.deleteList(list.id);
               if (isSuccessfulMutation(result)) onDeleted();
               return result;
-            }, favoriteListText(locale, 'listDeleted'), 'delete')} style={styles.dangerButton}><Text style={styles.dangerText}>{favoriteListText(locale, 'confirmDelete')}</Text></Pressable>
-            <Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirmDelete(false)} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{favoriteListText(locale, 'cancel')}</Text></Pressable>
+            }, favoriteListText(locale, 'listDeleted'), 'delete')} style={[styles.dangerButton,styles.modalAction]}><Text style={styles.dangerText}>{favoriteListText(locale, 'confirmDelete')}</Text></Pressable>
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirmDelete(false)} style={[styles.secondaryButton,styles.modalAction]}><Text style={styles.secondaryButtonText}>{favoriteListText(locale, 'cancel')}</Text></Pressable>
           </View>
           {feedback ? <Text accessibilityRole="alert" style={styles.errorText}>{feedback}</Text> : null}
           {failedWrite ? <Pressable accessibilityRole="button" disabled={busy || favorites.saving} onPress={() => void retryWrite()} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{favoriteListText(locale, 'retry')}</Text></Pressable> : null}
@@ -118,11 +120,12 @@ export function FavoriteListDetail({list, locale, unit, onBack, onDeleted}: {lis
   return <View style={styles.listDetail}>
     <Pressable accessibilityRole="button" onPress={onBack} style={styles.quietButton}><Text style={styles.quietButtonText}>← {favoriteListText(locale, 'backToLists')}</Text></Pressable>
     <View style={styles.detailHeader}>
-      <Text style={styles.detailTitle}>{list.name}</Text>
+      <Heading level={2} style={styles.detailTitle}>{list.name}</Heading>
+      <View style={styles.detailCover}><FavoriteListCover list={list}/></View>
       <Text style={styles.detailMeta}>{new Set(list.items.map((item) => item.cocktailId)).size} {favoriteListText(locale, 'drinkCount')} · {list.items.length} {favoriteListText(locale, 'versionCount')}</Text>
-      <View style={styles.actionRow}>
-        <Pressable accessibilityRole="link" onPress={() => router.push({pathname: '/discover', params: {listId: list.id}} as never)} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{favoriteListText(locale, 'addDrink')}</Text></Pressable>
-        <Pressable accessibilityRole="button" onPress={() => setManageOpen(true)} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{favoriteListText(locale, 'manage')}</Text></Pressable>
+      <View testID="favorite-list-actions" style={styles.actionRow}>
+        <Pressable accessibilityRole="link" onPress={() => router.push({pathname: '/discover', params: {listId: list.id}} as never)} style={[styles.primaryButton,styles.detailAction]}><Text style={styles.primaryButtonText}>{favoriteListText(locale, 'addDrink')}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setManageOpen(true)} style={[styles.secondaryButton,styles.detailAction]}><Text style={styles.secondaryButtonText}>{favoriteListText(locale, 'manage')}</Text></Pressable>
       </View>
     </View>
     {!groups.length ? <View style={styles.emptyPanel}><Text style={styles.emptyTitle}>{favoriteListText(locale, 'emptyList')}</Text><Text style={styles.emptyHint}>{favoriteListText(locale, 'emptyListHint')}</Text></View> : groups.map((items) => {
@@ -130,17 +133,17 @@ export function FavoriteListDetail({list, locale, unit, onBack, onDeleted}: {lis
       const cocktail = catalogue.cocktails.find((item) => item.id === first.cocktailId);
       const title = recipeDisplayName(first.recipe, locale) || first.cocktailId;
       return <View key={first.cocktailId} style={styles.drinkCard}>
-        {cocktail ? <View style={styles.detailPhoto}><PhotoFrame asset={media[cocktail.id]} accent={cocktail.accent} locale={locale} height={150} preserveAspect borderRadius={12} /></View> : null}
-        <Text style={styles.drinkCardTitle}>{title}</Text><CocktailOriginalName recipe={first.recipe} locale={locale} />
+        {cocktail ? <View style={styles.detailPhoto}><PhotoFrame asset={media[cocktail.id]} locale={locale} thumbnail borderRadius={0} /></View> : null}
+        <DrinkName style={styles.drinkCardTitle} recipe={first.recipe} locale={locale}>{title}</DrinkName>
         <View style={styles.versionStack}>{items.map((item) => {
           const key = `${list.id}:${item.versionId}`;
           const label = plainVersionLabel(item.versionId, locale);
           const open = expanded === key;
           return <View key={item.versionId} style={styles.versionRow}>
             <Text style={styles.versionLabel}>{label}</Text>
-            <View style={styles.actionRow}>
-              <Pressable accessibilityRole="button" onPress={() => setExpanded(open ? null : key)} style={styles.quietButton}><Text style={styles.quietButtonText}>{favoriteListText(locale, open ? 'hideSnapshot' : 'readSnapshot')}</Text></Pressable>
-              {catalogue.versions.some((version) => version.id === item.versionId) ? <Pressable accessibilityRole="link" onPress={() => router.push({pathname: '/cocktails/[id]', params: {id: item.cocktailId, version: item.versionId, from: 'favorites'}} as never)} style={styles.quietButton}><Text style={styles.quietButtonText}>{favoriteListText(locale, 'viewRecipe')} ↗</Text></Pressable> : null}
+            <View testID="favorite-list-actions" style={styles.actionRow}>
+              <Pressable accessibilityRole="button" onPress={() => setExpanded(open ? null : key)} style={[styles.quietButton,styles.versionAction]}><Text style={[styles.quietButtonText,styles.actionLabel]}>{favoriteListText(locale, open ? 'hideSnapshot' : 'readSnapshot')}</Text></Pressable>
+              {catalogue.versions.some((version) => version.id === item.versionId) ? <Pressable accessibilityRole="link" onPress={() => router.push({pathname: '/cocktails/[id]', params: {id: item.cocktailId, version: item.versionId, from: 'favorites'}} as never)} style={[styles.quietButton,styles.versionAction]}><Text style={[styles.quietButtonText,styles.actionLabel]}>{favoriteListText(locale, 'viewRecipe')} ↗</Text></Pressable> : null}
             </View>
             {open ? <SavedRecipeReader recipe={item.recipe} locale={locale} unit={unit} listId={list.id} /> : null}
           </View>;

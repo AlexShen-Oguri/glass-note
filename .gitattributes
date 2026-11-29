@@ -8,3 +8,5 @@
 *.md text eol=lf
 *.yml text eol=lf
 *.toml text eol=lf
+
+/public/fonts/OFL-bodoni-moda.txt -whitespace

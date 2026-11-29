@@ -13,7 +13,7 @@ import {
 import type {Pantry} from '../ingredients/types';
 import {compileMaterialResolver} from '../ingredients/canonical';
 import {searchCocktails} from '../search';
-import type {TasteState} from '../taste';
+import {prepareTasteRanking, type TasteRanker, type TasteState} from '../taste';
 
 export interface PantryContextResult extends ContextResult {
   pantryMatch: OwnedVersionMatch;
@@ -33,8 +33,10 @@ export function rankForPantry(
   selection: ContextSelection,
   evidence: readonly ContextEvidence[],
   pantry: Pantry,
+  rankTaste?: TasteRanker,
 ): PantryContextResult[] {
   if (pantry.ingredientIds.length === 0) return [];
+  const tasteRanker = rankTaste ?? prepareTasteRanking(catalogue, taste);
 
   const versions = new Map(catalogue.versions.map((version) => [version.id, version]));
   const cocktails = new Map(catalogue.cocktails.map((cocktail) => [cocktail.id, cocktail]));
@@ -92,7 +94,7 @@ export function rankForPantry(
       }];
     });
     const tierCatalogue: Catalogue = {...catalogue, cocktails: tierCocktails};
-    for (const result of rankForContext(tierCatalogue, query, taste, selection, evidence)) {
+    for (const result of rankForContext(tierCatalogue, query, taste, selection, evidence, undefined, tasteRanker)) {
       const pantryMatch = matchByVersion.get(result.selectedVersionId);
       if (pantryMatch) ranked.push({...result, pantryMatch});
     }

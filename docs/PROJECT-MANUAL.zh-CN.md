@@ -30,7 +30,7 @@ Glass Notes 把鸡尾酒资料、选酒规则和个人记录放在同一个应�
 - [多语言与单位](#多语言与单位)
 - [专题研究与来源证据](#专题研究与来源证据)
 - [图片与来源记录](#图片与来源记录)
-- [界面动效与三维酒杯](#界面动效与三维酒杯)
+- [界面版式与动效](#界面版式与动效)
 - [跨平台与桌面宿主](#跨平台与桌面宿主)
 - [开发构建与发布](#开发构建与发布)
 - [测试与问题定位](#测试与问题定位)
@@ -104,7 +104,6 @@ Glass Notes 服务于一条个人使用流程：找到想喝的酒，确认配�
 | AsyncStorage | `^2.2.0` | 提供异步键值存储接口 |
 | Tauri | Rust 侧 `2`，JS API `2.11.1` | 提供桌面窗口和受限宿主命令 |
 | Rust | `Cargo.toml` 要求至少 `1.85` | 实现桌面本地文件、存储和系统对话框 |
-| Three.js | `0.180.0` | Web 和桌面的三维酒杯、液体和装饰 |
 | GSAP | `^3.15.0` | Web 动画时间线和转场 |
 | `@gsap/react` | `^2.1.2` | 将 GSAP 的生命周期和 React 组件连接 |
 | `pinyin-pro` | `3.29.3` | 将中文转换为拼音，支持搜索容错 |
@@ -124,7 +123,7 @@ Node.js 是开发和构建环境，浏览器是 Web 应用的运行环境。终�
 
 React 决定“当前状态应该显示怎样的界面”；项目继续使用 React Native 组件，并通过 React Native Web 呈现到 HTML 和 DOM。手机浏览器和 Tauri 都加载这一份网页。
 
-这使页面和业务代码可以共享，但文件选择、持久存储、动画及三维渲染仍需要适配。共享代码的目标是保持相同的业务含义，而不是假设所有设备拥有相同的系统能力。
+这使页面和业务代码可以共享，文件选择、持久存储和动画仍需要适配。共享代码的目标是保持相同的业务含义，而不是假设所有设备拥有相同的系统能力。
 
 ## 架构与目录
 
@@ -789,7 +788,7 @@ Store 使用 `hydrated`、`saving`、`storageAvailable` 和 `error` 等字段表
 
 `MediaAsset` 区分图片来源、作者、许可、生成方式和用途。`drink-illustration` 表示酒款示意，`recipe-version` 才对应具体来源版本。AI 生成图的生成记录与配方事实也需要分开。
 
-主要资料入口包括 [内容说明](../src/content/CONTENT-NOTES.md)、[生成图片清单](../assets/styled/manifest.json)、[照片署名](../assets/photos/ATTRIBUTION.md)、[瓶图说明](../assets/bottles/README.md) 和 [第三方说明](../THIRD_PARTY_NOTICES.md)。应用自有代码的 MIT 许可不会自动覆盖第三方照片、数据和商标。
+主要资料入口包括 [内容说明](../src/content/CONTENT-NOTES.md)、[日光图清单](../assets/daylight/manifest.json)、[照片署名](../assets/photos/ATTRIBUTION.md)、[瓶图说明](../assets/bottles/README.md) 和 [第三方说明](../THIRD_PARTY_NOTICES.md)。应用自有代码的 MIT 许可不会自动覆盖第三方照片、数据和商标。
 
 ### 私人照片为什么压缩后再保存
 
@@ -799,48 +798,23 @@ data URL 把图片字节编码进字符串，可以与私人配方一起保存�
 
 用户取消选择会返回 `null`，与读取失败、格式不支持或图片过大区分处理。这个小功能同样体现了平台副作用与领域校验的分离。
 
-## 界面动效与三维酒杯
+## 界面版式与动效
 
-界面主要使用深绿、象牙白、衬线标题、细分隔线和鼠尾草色动作按钮。共享视觉变量集中在 `theme/tokens.ts`。响应式布局根据屏幕宽度调整列数、导航位置和阅读宽度，业务筛选与存储规则保持相同含义。
+界面使用纸色、墨色、群青、大号衬线标题和细分隔线。共享变量集中在 [theme/tokens.ts](../src/theme/tokens.ts)。[设计规范](DESIGN.md)记录字号、胶囊控件、断点和数据表格的规则。响应式布局调整列数、导航位置和阅读宽度，筛选与存储行为由同一套业务逻辑处理。
 
-### GSAP 管理二维时间变化
+### 标题与照片转场
 
-Web 与 Tauri 使用 GSAP，相关适配位于 [`features/motion`](../src/features/motion)。`@gsap/react` 的 `useGSAP` 将动画作用域及清理连接到 React 生命周期，减少离开页面后残留时间线或事件处理的风险。[GSAP React 文档](https://gsap.com/resources/React/)。
+Web 与 Tauri 使用 GSAP，相关适配位于 [features/motion](../src/features/motion)。`@gsap/react` 的 `useGSAP` 将动画作用域及清理连接到 React 生命周期。[GSAP React 文档](https://gsap.com/resources/React/)。
 
-动画主要改变 transform 和 opacity，减少反复布局计算。过滤条件先提交，结果再按有限数量错峰入场；并非对整个酒库同时建立动画。
+筛选条件先提交，有限数量的可见卡片再错峰入场。标题以临时的 DOM 副本离场。照片接力测量当前图片和目标位置，用临时图片过渡至解码后的目标图。定制问题根据已有答案切换最接近的酒图，揭晓时由照片衔接主推结果。
 
-酒图跨页面衔接使用从当前图片捕获的 canvas 纹理和目标位置测量。临时纹理负责视觉过渡，语义图片及按钮仍由 React 管理。滚动、缩放、导航、暂停和重排可以中断过渡，并恢复当前页面的真实图片。
+用户暂停、系统减少动态效果、窗口进入后台和场景离屏都会影响动效。跳过或中断动效会恢复真实图片与当前场景。推荐、导航与保存独立于动画的完成时间。
 
-### Three.js 管理三维场景
-
-[`AmbientLight.web.tsx`](../src/features/discovery/AmbientLight.web.tsx) 在浏览器接管页面后动态加载 [`sculpture.web.js`](../src/features/discovery/sculpture.web.js)。酒杯场景挂在稳定根布局下，跨路由复用，避免每次换页重建 GPU 资源。
-
-阅读三维代码时，可以按以下角色定位：
-
-| 角色 | 含义 |
-| --- | --- |
-| Scene | 场景中的对象和光照集合 |
-| Camera | 观察场景的位置和投影 |
-| Geometry | 杯壁、液体、装饰等形状的顶点 |
-| Material | 形状表面的颜色、透明、反射等属性 |
-| Mesh | 形状与材质组成的可绘制对象 |
-| Renderer | 将场景从相机视角绘制到 canvas |
-| Shader | GPU 上计算顶点或像素效果的程序 |
-| Uniform | CPU 向 shader 传递的时间、颜色和风味权重等参数 |
-
-项目程序化创建杯体和六类香气装饰，口味选择影响颜色、波形和视觉幅度。液体由波函数、倾斜和阻尼运动表达，没有完整流体求解器；它是口味视觉表达，不能据此读取真实配方、流体物性或测量酒精度。
-
-波纹可以用简化概念理解：`高度 = 幅度 × sin(位置变化 - 时间变化)`。多个波形叠加形成不同质感，阻尼使外力带来的晃动逐步衰减。当前酒感影响幅度，不通过改变流逝时间来伪造更快频率。
-
-### 暂停与性能
-
-用户暂停、系统减少动态效果、窗口进入后台及场景离屏都会影响动效运行。酒杯监测渲染耗时与实际绘制后的帧间隔，持续变慢时降低像素密度，并给输入留出间隔；一次偶发尖峰不会立刻降级。味道与颜色过渡按实际活动时间推进，暂停时间不计入；弹簧积分单独限制单步时间，防止慢帧引入不稳定。退出时释放 geometry、material、纹理、监听器及 renderer。
-
-推荐、导航和保存不等待动画结束；跳过或中断动画只改变呈现。手机浏览器和桌面共用同一套 WebGL 与 DOM 动效，按实际设备性能及减少动态效果设置调整呈现。
+[核心浏览器测试](../tests/e2e/core.spec.ts)检查各路由与定制揭晓都不会创建画布。[动效检查脚本](../scripts/check-transitions.playwright.js)验证标题、照片接力与定制揭晓在桌面和手机视口的行为。
 
 ## 跨平台与桌面宿主
 
-项目的 `storage.ts` 和 `AmbientLight.tsx` 等默认入口现在引用相应的 Web 实现，只保留必要共享类型；不再维护原生手机后备实现。浏览器与 Tauri 的存储/文件差异集中在桌面 runtime 和适配器中。平台文件规则可见 [React Native 官方说明](https://reactnative.dev/docs/platform-specific-code)。
+项目的 `storage.ts` 默认入口引用相应的 Web 实现。手机通过浏览器使用同一套应用。浏览器与 Tauri 的存储/文件差异集中在桌面 runtime 和适配器中。平台文件规则可见 [React Native 官方说明](https://reactnative.dev/docs/platform-specific-code)。
 
 Tauri 由系统 WebView 显示界面，Rust 核心进程提供宿主能力。两侧通过 IPC 传递命令和数据。[Tauri 架构说明](https://v2.tauri.app/concept/architecture/)。
 
@@ -1066,9 +1040,9 @@ node --import tsx --test src/platform/personalStorage*.test.ts
 
 完成标准：能区分身份与内容、当前资料与历史快照，以及“没分类”和“空分类”。
 
-### 第六阶段 理解跨平台与图形
+### 第六阶段 理解跨平台与动效
 
-阅读 `storage.web.ts` 到 `storageFactory.ts` 再到 Rust `write_entry()`，然后从 `AmbientLight.web.tsx` 看三维模块的创建、暂停和释放。
+阅读 `storage.web.ts` 到 `storageFactory.ts` 再到 Rust `write_entry()`，然后从 `SceneTransition.web.tsx` 追踪导航如何交给动效适配器，以及暂停或中断时如何清理临时状态。
 
 练习：画出桌面保存命令经过的边界，说明前端为什么不接受任意文件路径；关闭动效，确认筛选和页面操作仍立即生效。
 

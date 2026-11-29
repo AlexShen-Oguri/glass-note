@@ -16,6 +16,7 @@ import {useLab} from '../../../platform/LabProvider';
 import {Action,Field,Panel,ws} from '../ui';
 import {BottleComparisonRecipePreview} from './BottleComparisonRecipePreview';
 import {GinComparisonExamplePanel} from './GinComparisonExamplePanel';
+import {ComparisonCell, ComparisonRow, ComparisonTable, comparisonType} from '../ComparisonTable';
 
 const RESULT_LIMIT=8;
 
@@ -129,7 +130,8 @@ export function BottleComparisonLab({selected,locale,unit}:{selected:Bottle[];lo
     </>}
     {previewDraft&&<View style={{gap:12}}>
       <Text style={ws.heading}>{c('preview')}</Text>
-      {recipePreview?<BottleComparisonRecipePreview preview={recipePreview} selected={selected} locale={locale} unit={unit}/>:<View style={ws.twoCol}>{previewDraft.versions.map(item=>{
+      {recipePreview?<BottleComparisonRecipePreview preview={recipePreview} selected={selected} locale={locale} unit={unit}/>:<ComparisonTable label={c('preview')} scrollHint={c('scrollHint')} columns={previewDraft.versions.length}>
+        <ComparisonRow>{previewDraft.versions.map(item=>{
         const bottle=selected.find(value=>value.id===item.bottleId);
         const displayName=bottle?bottleDisplayName(bottle,locale):item.name;
         const replacement=item.ingredients.find(row=>row.bottleId===item.bottleId);
@@ -137,8 +139,8 @@ export function BottleComparisonLab({selected,locale,unit}:{selected:Bottle[];lo
           ?catalogue.ingredients.find(ingredient=>ingredient.id===replacement.ingredientId)?.name[locale]??replacement.name
           :replacement?.name??'';
         const comparedName=compatible?targetName:`${targetName} → ${replacementName}`;
-        return <View key={item.bottleId} style={[ws.column,{flexBasis:220}]}><Text style={ws.label}>{displayName}</Text>{displayName!==item.name&&<Text style={ws.muted}>{bottleControlsText(locale,'originalName')}: {item.name}</Text>}<Text style={ws.body}>{kind==='recipe'&&displayedTarget?`${displayedTarget.amount} ${displayedTarget.unit} · ${comparedName}`:c('scratchAmount')}</Text>{kind==='recipe'&&<Text style={ws.muted}>{c('unchangedAmount')}</Text>}</View>;
-      })}</View>}
+        return <ComparisonCell key={item.bottleId}><Text style={comparisonType.title}>{displayName}</Text>{displayName!==item.name&&<Text style={ws.muted}>{bottleControlsText(locale,'originalName')}: {item.name}</Text>}<Text style={comparisonType.value}>{kind==='recipe'&&displayedTarget?`${displayedTarget.amount} ${displayedTarget.unit} · ${comparedName}`:c('scratchAmount')}</Text>{kind==='recipe'&&<Text style={ws.muted}>{c('unchangedAmount')}</Text>}</ComparisonCell>;
+      })}</ComparisonRow></ComparisonTable>}
       {kind==='recipe'&&!recipePreview&&<Text style={ws.muted}>{c('sourcePreserved')}</Text>}
     </View>}
     {!!error&&<Text accessibilityRole="alert" style={ws.error}>{error}</Text>}

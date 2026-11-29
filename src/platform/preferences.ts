@@ -1,12 +1,8 @@
-import {LOCALES, type Locale, type UnitPreference} from '../domain/contracts';
+import {LOCALES, type Locale, type Preferences} from '../domain/contracts';
+
+export type {Preferences} from '../domain/contracts';
 
 export const PREFERENCES_STORAGE_KEY = 'glass-notes.preferences';
-
-export interface Preferences {
-  locale: Locale;
-  unit: UnitPreference;
-  motionPaused: boolean;
-}
 
 const DEFAULT_PREFERENCES: Preferences = {
   locale: 'en',

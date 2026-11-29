@@ -19,6 +19,9 @@ import {VersionComparison} from './lab/VersionComparison';
 import {backupText} from '../../i18n/backup';
 import {labResultsText} from '../../i18n/lab-results';
 import {Heading} from '../navigation/Heading';
+import {PageTabs} from './controls';
+import {RuledRow, Statistic} from './editorial';
+import {t} from '../../i18n/ui';
 import {BatchComparison} from './lab/BatchComparison';
 
 const uid = () => `field-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`;
@@ -66,19 +69,35 @@ export default function LabScreen() {
     catch {setError(l('failed'));}
   };
   const pendingCurrent=deleteTarget?.id===params.project;
-  return <Workspace section="lab">
-    <View style={ws.hero}><Text style={ws.kicker}>GLASS NOTES / LAB</Text><Heading level={1} style={ws.title}>{l('lab')}</Heading><Text style={ws.body}>{l('intro')}</Text><Text accessibilityLiveRegion="polite" style={ws.muted}>{l(!lab.hydrated?'loading':lab.saving?'saving':lab.error?'sessionOnly':'local')}</Text></View>
-    {(!lab.storageAvailable||lab.error)&&<Panel><Text accessibilityRole="alert" style={ws.error}>{l(lab.hydrated?'sessionOnly':'storageError')}</Text>{lab.hydrated?<View style={ws.row}><Action disabled={lab.saving} label={l('retrySave')} onPress={()=>void retrySave()}/><Action label={l('export')} onPress={()=>void saveLabFile(exportLabBackup(lab.projects),'json').catch(()=>setError(l('failed')))}/></View>:<Action label={l('retry')} onPress={()=>void lab.load()}/>}</Panel>}
+  const hasQuery=Boolean(normalizeSearchText(search));
+  const matchingProjects=lab.projects.map(p=>({p,score:hasQuery?scoreTextSearch(search,[p.name,p.goal]):1}))
+    .filter(result=>result.score>0).sort((a,b)=>b.score-a.score);
+  return <Workspace section="lab" latinTitle="Recipe Lab" title={l('lab')} subtitle={l('intro')}>
+    {lab.hydrated&&<Text accessibilityLiveRegion="polite" style={ws.muted}>{l(lab.saving?'saving':lab.error?'sessionOnly':'local')}</Text>}
+    {(!lab.storageAvailable||lab.error)&&<Panel><Text accessibilityRole="alert" style={ws.error}>{l(lab.hydrated?'sessionOnly':'storageError')}</Text>{lab.hydrated?<View testID="lab-action-group" style={ws.actionGroup}><Action style={ws.groupAction} disabled={lab.saving} label={l('retrySave')} onPress={()=>void retrySave()}/><Action style={ws.groupAction} label={l('export')} onPress={()=>void saveLabFile(exportLabBackup(lab.projects),'json').catch(()=>setError(l('failed')))}/></View>:<Action label={l('retry')} onPress={()=>void lab.load()}/>}</Panel>}
     {error!==''&&<Text accessibilityRole="alert" style={ws.error}>{error}</Text>}
     {notice!==''&&<Text accessibilityLiveRegion="polite" style={ws.body}>{notice}</Text>}
-    {deleteTarget&&<Panel title={l('confirmDelete')}><Text style={ws.heading}>{deleteTarget.name}</Text><Text style={ws.body}>{deleteTarget.versionCount} {l('versions')} · {deleteTarget.batchCount} {l('batches')}</Text><Text style={ws.error}>{l('deleteImpact')}</Text><View style={ws.row}><Action danger disabled={deleteBusy} label={deleteBusy?l('deleteSaving'):l('confirmDeleteAction')} onPress={()=>void confirmDelete()}/><Action label={l('cancel')} disabled={deleteBusy} onPress={()=>setDeleteTarget(null)} quiet/></View></Panel>}
+    {deleteTarget&&<Panel title={l('confirmDelete')}><Text style={ws.heading}>{deleteTarget.name}</Text><Text style={ws.body}>{deleteTarget.versionCount} {l('versions')} · {deleteTarget.batchCount} {l('batches')}</Text><Text style={ws.error}>{l('deleteImpact')}</Text><View testID="lab-action-group" style={ws.actionGroup}><Action style={ws.groupAction} danger disabled={deleteBusy} label={deleteBusy?l('deleteSaving'):l('confirmDeleteAction')} onPress={()=>void confirmDelete()}/><Action style={ws.groupAction} label={l('cancel')} disabled={deleteBusy} onPress={()=>setDeleteTarget(null)} quiet/></View></Panel>}
     {!lab.hydrated?<Text style={ws.body}>{l('loading')}</Text>:params.project?
       pendingCurrent?null:project?<Project key={project.id} project={project} lab={lab} l={l} locale={locale} unit={unit} onDelete={()=>askDelete(project)}/>:<Panel><Text style={ws.body}>{l('notFound')}</Text><Action label={l('backProjects')} onPress={()=>router.replace('/lab' as never)}/></Panel>:
       <>
-        <View style={ws.row}><Action label={'＋ '+l('newProject')} selected onPress={create}/><Text style={ws.muted}>{lab.projects.length} · {l('backProjects')}</Text></View>
+        <View style={ws.summary}>
+          <Statistic value={lab.projects.length} label={l('backProjects')} valueStyle={ws.statisticValue}/>
+          <Action label={'＋ '+l('newProject')} primary onPress={create}/>
+        </View>
         {lab.projects.length>0&&<Field label={l('search')} value={search} onChange={setSearch}/>}
-        {!lab.projects.length&&<Panel><Text style={ws.body}>{l('empty')}</Text></Panel>}
-        <View style={ws.twoCol}>{lab.projects.map(p=>({p,score:normalizeSearchText(search)?scoreTextSearch(search,[p.name,p.goal]):1})).filter(r=>r.score>0).sort((a,b)=>b.score-a.score).map(({p})=><View key={p.id} style={ws.column}><Panel><Text style={ws.heading}>{p.name||l('untitled')}</Text>{!!p.goal&&<Text numberOfLines={3} style={ws.body}>{p.goal}</Text>}<Text style={ws.muted}>{p.versions.length} {l('versions')} · {p.batches.length} {l('batches')}</Text><Text style={ws.muted}>{new Date(p.updatedAt).toLocaleDateString(locale)}</Text><View style={ws.row}><Action label={l('openProject')} onPress={()=>router.push({pathname:'/lab' as never,params:{project:p.id}})}/><Action quiet danger label={l('deleteProject')} onPress={()=>askDelete(p)}/></View></Panel></View>)}</View>
+        {!matchingProjects.length&&<Panel><Text style={ws.body}>{lab.projects.length ? t(locale,'noResults') : l('empty')}</Text></Panel>}
+        {matchingProjects.length>0&&<View>{matchingProjects.map(({p})=><RuledRow key={p.id} style={ws.indexRow}>
+          <View style={ws.indexCopy}>
+            <Heading level={2} style={ws.heading}>{p.name||l('untitled')}</Heading>
+            {!!p.goal&&<Text numberOfLines={3} style={ws.body}>{p.goal}</Text>}
+            <Text style={ws.muted}>{p.versions.length} {l('versions')} · {p.batches.length} {l('batches')} · {new Date(p.updatedAt).toLocaleDateString(locale)}</Text>
+          </View>
+          <View style={ws.indexActions}>
+            <Action style={ws.groupAction} label={l('openProject')} onPress={()=>router.push({pathname:'/lab' as never,params:{project:p.id}})}/>
+            <Action style={ws.groupAction} danger label={l('deleteProject')} onPress={()=>askDelete(p)}/>
+          </View>
+        </RuledRow>)}</View>}
       </>}
     <Backup lab={lab} l={l}/>
   </Workspace>;
@@ -93,13 +112,13 @@ function Project({project:p,lab,l,locale,unit,onDelete}:{project:LabProject;lab:
   const batch=p.batches.find(b=>b.id===batchId)??p.batches[0];
   const run=(fn:()=>void)=>{try{fn();setError('');}catch{setError(l('failed'));}};
   return <>
-    <View style={ws.row}><Action quiet label={'← '+l('backProjects')} onPress={()=>router.replace('/lab' as never)}/><Action quiet danger label={l('deleteProject')} onPress={onDelete}/></View>
+    <View testID="lab-action-group" style={ws.actionGroup}><Action style={ws.groupAction} quiet label={'← '+l('backProjects')} onPress={()=>router.replace('/lab' as never)}/><Action style={ws.groupAction} quiet danger label={l('deleteProject')} onPress={onDelete}/></View>
     <Panel><Field label={l('name')} value={p.name} maxLength={200} onChange={name=>run(()=>lab.updateProject(p.id,{name}))}/><Field label={l('goal')} value={p.goal} multiline onChange={goal=>run(()=>lab.updateProject(p.id,{goal}))}/></Panel>
-    <View style={ws.row}>{(['versions','batches','compare','results'] as const).map(key=><Action key={key} label={key==='results'?labResultsText(locale,'tab'):l(key)} selected={tab===key} onPress={()=>setTab(key)}/>)}</View>
+    <PageTabs mode="buttons" items={(['versions','batches','compare','results'] as const).map(key=>({key,label:key==='results'?labResultsText(locale,'tab'):l(key)}))} selected={tab} onSelect={setTab}/>
     {error!==''&&<Text accessibilityRole="alert" style={ws.error}>{error}</Text>}
     {tab==='versions'&&<>
       <View style={ws.row}>{p.versions.map((v,i)=><Action key={v.id} label={v.name||`v${i+1}`} selected={v.id===version.id} onPress={()=>setVersionId(v.id)}/>)}<Action label={'＋ '+l('duplicate')} onPress={()=>run(()=>setVersionId(lab.addVersion(p.id,version.id)))}/></View>
-      <Panel><VersionEditor key={version.id} version={version} l={l} locale={locale} update={patch=>run(()=>lab.updateVersion(p.id,version.id,patch))}/><View style={ws.row}><Action label={l('newBatch')} selected onPress={()=>run(()=>{const id=lab.addBatch(p.id,version.id);setBatchId(id);setTab('batches');})}/><Action label={backupText(locale,'labSave')} onPress={()=>void lab.whenSaved().then(()=>{if(lab.saveStatus())router.push({pathname:'/my-recipes',params:{fromLab:p.id,labVersion:version.id}} as never);else setError(l('failed'));})}/></View></Panel>
+      <Panel><VersionEditor key={version.id} version={version} l={l} locale={locale} update={patch=>run(()=>lab.updateVersion(p.id,version.id,patch))}/><View testID="lab-action-group" style={ws.actionGroup}><Action style={ws.groupAction} label={l('newBatch')} selected onPress={()=>run(()=>{const id=lab.addBatch(p.id,version.id);setBatchId(id);setTab('batches');})}/><Action style={ws.groupAction} label={backupText(locale,'labSave')} onPress={()=>void lab.whenSaved().then(()=>{if(lab.saveStatus())router.push({pathname:'/my-recipes',params:{fromLab:p.id,labVersion:version.id}} as never);else setError(l('failed'));})}/></View></Panel>
       <Fold title={l('deleteVersion')}><Text style={ws.muted}>{l('deleteVersionHint')}</Text><ConfirmRemove key={version.id} l={l} disabled={p.versions.length<2||p.batches.some(b=>b.versionId===version.id)} label={l('deleteVersion')} onConfirm={()=>run(()=>lab.deleteVersion(p.id,version.id))}/></Fold>
     </>}
     {tab==='batches'&&<>
@@ -167,7 +186,7 @@ function BatchEditor({batch:b,update,l}:{batch:LabBatch;update:(patch:Partial<La
   </>;
 }
 function ConfirmRemove({l,label,onConfirm,disabled=false}:{l:Copy;label:string;onConfirm:()=>void;disabled?:boolean}){
-  const [confirm,setConfirm]=useState(false);return confirm?<View style={ws.row}><Action danger label={l('confirmRemove')} onPress={onConfirm}/><Action quiet label={l('cancel')} onPress={()=>setConfirm(false)}/></View>:<Action quiet danger disabled={disabled} label={label} onPress={()=>setConfirm(true)}/>;
+  const [confirm,setConfirm]=useState(false);return confirm?<View testID="lab-action-group" style={ws.actionGroup}><Action style={ws.groupAction} danger label={l('confirmRemove')} onPress={onConfirm}/><Action style={ws.groupAction} quiet label={l('cancel')} onPress={()=>setConfirm(false)}/></View>:<Action quiet danger disabled={disabled} label={label} onPress={()=>setConfirm(true)}/>;
 }
 function Backup({lab,l}:{lab:Lab;l:Copy}) {
   const [pending,setPending]=useState<LabBackup|null>(null);const [raw,setRaw]=useState('');const [status,setStatus]=useState('');const [busy,setBusy]=useState(false);

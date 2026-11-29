@@ -178,6 +178,8 @@ test('local recipe filters use exact sources and do not inherit discovery condit
   await page.getByRole('textbox', {name: 'Search ingredients', exact: true}).fill('Gin');
   await page.getByRole('button', {name: 'Use Gin', exact: true}).click();
   await page.getByRole('button', {name: /^Find my glass/}).click();
+  await expect(page.getByTestId('filter-actions')).toHaveCount(0);
+  await expect(planner(page).getByRole('button', {name: /^Recipe filters · /})).toBeFocused();
   await expect(plans(page)).toHaveCount(5);
   await expect(planner(page).getByTestId(tasteFirst)).toHaveCount(0);
   for (const row of await plans(page).all()) for (const href of await expandedSources(page, row)) {

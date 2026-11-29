@@ -27,7 +27,7 @@ async function put(root, relativePath, content = '') {
 function snapshot(overrides = {}) {
   return {
     schemaVersion: 1,
-    profile: 'app-validation-v4',
+    profile: 'app-validation-v5',
     algorithm: 'sha256',
     digest: 'a'.repeat(64),
     fileCount: 8,
@@ -44,6 +44,7 @@ function passingReport(boundSnapshot = snapshot(), overrides = {}) {
     startedAt: '2026-09-15T12:00:00.000Z',
     steps: [
       { name: 'typecheck', exitCode: 0 },
+      { name: 'lint', exitCode: 0 },
       { name: 'test', exitCode: 0 },
       { name: 'web', exitCode: 0 },
       { name: 'browser', exitCode: 0 },
@@ -71,7 +72,7 @@ test('sourceSnapshot is stable and covers source, raw research, root config, add
   const first = await sourceSnapshot(root);
   const repeat = await sourceSnapshot(root);
   assert.equal(first.schemaVersion, 1);
-  assert.equal(first.profile, 'app-validation-v4');
+  assert.equal(first.profile, 'app-validation-v5');
   assert.equal(first.algorithm, 'sha256');
   assert.match(first.digest, /^[a-f0-9]{64}$/);
   assert.equal(first.digest, repeat.digest);
@@ -148,6 +149,18 @@ test('browser specifications and runner configuration invalidate an earlier sour
   assert.notEqual((await sourceSnapshot(root)).digest, changedTest.digest);
 });
 
+test('lint configuration and frozen suppressions invalidate an earlier source snapshot', async t => {
+  const root = await fixture(t);
+  await put(root, 'eslint.config.mjs', 'export default [];\n');
+  await put(root, 'eslint-suppressions.json', '{}\n');
+  const before = await sourceSnapshot(root);
+  await put(root, 'eslint.config.mjs', 'export default [{}];\n');
+  const configChanged = await sourceSnapshot(root);
+  assert.notEqual(configChanged.digest, before.digest);
+  await put(root, 'eslint-suppressions.json', '{"src/a.ts":{}}\n');
+  assert.notEqual((await sourceSnapshot(root)).digest, configChanged.digest);
+});
+
 test('sourceSnapshot fails closed when an included tree contains a symbolic link', async (t) => {
   const root = await fixture(t);
   const outside = await fixture(t);
@@ -182,6 +195,11 @@ test('validationStatus requires browser acceptance as well as the original sourc
   assert.equal(validationStatus(noBrowser, current).status, 'invalid');
   assert.equal(validationStatus(passingReport(snapshot({profile: 'app-validation-v1'})), current).status, 'invalid');
   assert.equal(validationStatus(passingReport(snapshot({profile: 'app-validation-v3'})), current).status, 'invalid');
+  assert.equal(validationStatus(passingReport(snapshot({profile: 'app-validation-v4'})), current).status, 'invalid');
+
+  const noLint = passingReport(current);
+  noLint.steps = noLint.steps.filter(step => step.name !== 'lint');
+  assert.equal(validationStatus(noLint, current).status, 'invalid');
 
   const failedStep = passingReport(current);
   failedStep.steps[1].exitCode = 1;

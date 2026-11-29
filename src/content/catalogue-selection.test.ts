@@ -45,7 +45,7 @@ test('source-specific measures, batches, optional alcohol and distinct preparati
  const ginger=mixedDrinkPreparations.filter(p=>['red-sangria-batch-m','queens-road-batch-m'].includes(p.versionId));
  equal(ginger.length,2);ok(ginger[0]!.cards[0]!.inputs[0]!.en!==ginger[1]!.cards[0]!.inputs[0]!.en,'different source ratios stay separate');
 });
-test('new pictures are unique reviewed local assets bound to source provenance',()=>{
+test('archived illustrations for the 100 additions retain unique files and recorded review',()=>{
  const manifest=JSON.parse(readFileSync('assets/styled/manifest.json','utf8'));
  const selected=manifest.filter((m:any)=>selection.ids.includes(m.id));equal(selected.length,100);
  const hashes=selected.map((m:any)=>createHash('sha256').update(readFileSync(m.file)).digest('hex'));

@@ -54,17 +54,17 @@ export function IngredientPicker({locale, visible, onSelect, onClose}: {
 }
 
 const styles = StyleSheet.create({
-  backdrop: {flex: 1, backgroundColor: 'rgba(4,8,6,0.76)', padding: 18, alignItems: 'center', justifyContent: 'center'},
+  backdrop: {flex: 1, backgroundColor: colors.scrim, padding: 18, alignItems: 'center', justifyContent: 'center'},
   panel: {width: '100%', maxWidth: 560, maxHeight: '82%', padding: 18, borderWidth: 1, borderColor: colors.border, borderRadius: radii.large, backgroundColor: colors.panel},
   headingRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12},
   heading: {flex: 1, color: colors.text, fontSize: 24, lineHeight: 31, fontWeight: '600'},
   close: {width: 44, height: 44, alignItems: 'center', justifyContent: 'center'},
   closeText: {color: colors.secondary, fontSize: 28},
-  search: {minHeight: 48, marginTop: 14, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border, borderRadius: radii.small, color: colors.text, backgroundColor: colors.background},
+  search: {minHeight: 48, marginTop: 14, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radii.small, color: colors.text, backgroundColor: colors.background},
   results: {marginTop: 12},
   resultContent: {gap: 6, paddingBottom: 12},
   item: {minHeight: 52, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radii.small, justifyContent: 'center', backgroundColor: colors.raised},
   itemName: {color: colors.text, fontSize: 15, lineHeight: 21},
-  itemMeta: {color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 2},
+  itemMeta: {color: colors.muted, fontSize: 15, lineHeight: 21, marginTop: 2},
   pressed: {opacity: 0.7},
 });

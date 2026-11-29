@@ -6,6 +6,7 @@ import type {
   Catalogue,
   Flavour,
   Localized,
+  Locale,
   MeasureUnit,
   RecipeIngredient,
   RecipeVersion,
@@ -244,7 +245,8 @@ export function sessionSupplyOptions(session:MakingSession,context:MakingContext
   for(const bottle of context.bottles){
     if(!owned.has(bottle.id))continue;
     const ingredientId=bottle.ingredientIds.find(id=>allowed.has(id)&&(!needsBrand(id)||bottle.brandId===source.brandId));if(!ingredientId)continue;
-    const measured=context.making.stock.filter(stock=>stock.bottleId===bottle.id&&allowed.has(stock.ingredientId)&&(!needsBrand(stock.ingredientId)||bottle.brandId===source.brandId));
+    const measured=context.making.stock.filter(stock=>stock.bottleId===bottle.id&&bottleMapsIngredient(bottle,stock.ingredientId)
+      &&allowed.has(stock.ingredientId)&&(!needsBrand(stock.ingredientId)||bottle.brandId===source.brandId));
     if(measured.length)options.push(...measured.map(stock=>({ingredientId:stock.ingredientId,bottleId:bottle.id})));
     else options.push({ingredientId,bottleId:bottle.id});
   }
@@ -318,12 +320,24 @@ function ambiguousBottleStocks(stock:readonly StockEntry[]):Set<string>{
   return new Set([...counts].filter(([,count])=>count>1).map(([id])=>id));
 }
 
-export function evaluateVersion(context:MakingContext,versionId:string,servings=1):VersionAvailability{
-  const version=context.catalogue.versions.find(item=>item.id===versionId);
-  const recipe=version?catalogueRecipe(context.catalogue,version):null;
-  if(!recipe||!version)throw Error(`unknown recipe version ${versionId}`);
-  let cachedFingerprint:string|undefined;const fingerprint=()=>cachedFingerprint??=recipeFingerprint(recipe);
-  const scaled=scaleRecipe(recipe,servings),session=currentSession(context,recipe,servings,fingerprint),assumptions=session?.assumptions??{volumeMl:{},abv:{},dilutionMl:null,bottleIds:{}};
+/** A measured quantity belongs to its exact supply, even in a canonical material row. */
+export function cabinetStockForMaterial(context:MakingContext,ingredientId:string){
+  const members=new Set(canonicalMemberIds(context.catalogue,ingredientId));
+  const owned=new Set(context.ownedBottleIds);
+  const supplies=context.bottles.filter(bottle=>owned.has(bottle.id)&&bottle.ingredientIds.some(id=>members.has(id)));
+  const ambiguous=ambiguousBottleStocks(context.making.stock);
+  const stock=context.making.stock.find(entry=>{
+    if(!members.has(entry.ingredientId))return false;
+    if(!entry.bottleId)return context.pantry.ingredientIds.includes(entry.ingredientId);
+    return !ambiguous.has(entry.bottleId)&&supplies.some(bottle=>
+      bottle.id===entry.bottleId&&bottleMapsIngredient(bottle,entry.ingredientId));
+  });
+  return {stock,bottle:stock?supplies.find(bottle=>bottle.id===stock.bottleId):supplies[0]};
+}
+
+function evaluateRows(context:MakingContext,recipe:MakingRecipe,servings:number,session:MakingSession|undefined,catalogueRows?:readonly MakingMaterialRow[]):RowAvailability[]{
+  const scaled=scaleRecipe(recipe,servings);
+  const assumptions=session?.assumptions??{volumeMl:{},abv:{},dilutionMl:null,bottleIds:{}};
   const ownedIds=new Set(context.ownedBottleIds),pantryIds=new Set(context.pantry.ingredientIds);
   const bottlesById=new Map(context.bottles.map(bottle=>[bottle.id,bottle]));
   const ownedBottles=context.bottles.filter(bottle=>ownedIds.has(bottle.id));
@@ -332,22 +346,32 @@ export function evaluateVersion(context:MakingContext,versionId:string,servings=
   const rows:RowAvailability[]=[];
   const stockClaims=new Map<string,Array<{row:RowAvailability;demand:{dimension:'volume'|'mass'|'count';amount:number}}>>();
   const ambiguousBottles=ambiguousBottleStocks(context.making.stock);
-  const currentMaterials=materialSemantics(context.catalogue,recipe).rows;
 
   scaled.forEach((scaledRow,index)=>{
-    const sourceRow=version.ingredients[index]!,issues=new Set<FeasibilityIssue>(),id=scaledRow.rowId;
-    const material=currentMaterials[index]!;
-    const needsBrand=(ingredientId:string)=>sourceRow.brandId!==undefined&&material.brandIngredientIds.includes(ingredientId);
-    const supplyIngredientIds=resolveRecipeMaterial(context.catalogue,recipe.version,index,ownedIngredientIds).supplyIngredientIds;
-    const allowed=new Set(material.allowedIngredientIds);
+    const sourceRow=recipe.version.ingredients[index]!,issues=new Set<FeasibilityIssue>(),id=scaledRow.rowId;
+    const material=catalogueRows?.[index]??session?.materialSemantics?.rows[index];
+    const needsBrand=(ingredientId:string)=>sourceRow.brandId!==undefined&&(!material||material.brandIngredientIds.includes(ingredientId));
+    const allowed=new Set(material?.allowedIngredientIds??[sourceRow.ingredientId]);
     const maps=(bottle:{ingredientIds:string[]})=>bottle.ingredientIds.some(ingredientId=>allowed.has(ingredientId));
-    const selectedId=assumptions.bottleIds[id],selected=selectedId?bottlesById.get(selectedId):undefined;
+    const binding=session?.materialBindings?.[id];
+    const savedBinding=catalogueRows?undefined:binding;
+    const selectedId=savedBinding?savedBinding.bottleId:assumptions.bottleIds[id];
+    const selected=selectedId?bottlesById.get(selectedId):undefined;
+    const supplyIngredientIds=catalogueRows
+      ?resolveRecipeMaterial(context.catalogue,recipe.version,index,ownedIngredientIds).supplyIngredientIds
+      :ownedIngredientIds.filter(ingredientId=>allowed.has(ingredientId));
     const selectedValid=selected!==undefined&&ownedIds.has(selected.id)&&maps(selected);
     if(selectedId&&!selectedValid)issues.add('bottle-unconfirmed');
-    if(!ingredients.has(sourceRow.ingredientId))issues.add('unknown-ingredient');
+    if(catalogueRows?!ingredients.has(sourceRow.ingredientId):material?.known===false)issues.add('unknown-ingredient');
     const ownedForIngredient=ownedBottles.filter(maps);
     if(!supplyIngredientIds.length)issues.add('missing');
-    const binding=session?.materialBindings?.[id];
+    if(savedBinding){
+      const ingredientId=savedBinding.ingredientId;
+      const present=savedBinding.bottleId
+        ? selectedValid&&bottleMapsIngredient(selected,ingredientId)&&(!needsBrand(ingredientId)||selected.brandId===sourceRow.brandId)
+        : pantryIds.has(ingredientId);
+      if(!present||!allowed.has(ingredientId))issues.add('missing');
+    }
     const selectedSupplies=selectedValid?selected!.ingredientIds.filter(ingredientId=>allowed.has(ingredientId)):[];
     const brandConfirmed=!sourceRow.brandId||(selectedValid?
       selectedSupplies.some(ingredientId=>!needsBrand(ingredientId)||selected!.brandId===sourceRow.brandId):
@@ -361,9 +385,10 @@ export function evaluateVersion(context:MakingContext,versionId:string,servings=
       const demand=demandFor(scaledRow,assumptions);
       if(!demand)issues.add((scaledRow.amount===null||scaledRow.unit==='top'||scaledRow.unit==='part')?'amount-unknown':'unit-incompatible');
       const candidates=context.making.stock.filter(stock=>allowed.has(stock.ingredientId)).filter(stock=>{
+        if(savedBinding&&(stock.ingredientId!==savedBinding.ingredientId||stock.bottleId!==savedBinding.bottleId))return false;
         if(stock.bottleId){const bottle=bottlesById.get(stock.bottleId);
           if(ambiguousBottles.has(stock.bottleId))return false;
-          return !!bottle&&ownedIds.has(bottle.id)&&maps(bottle)&&(!selectedId||selectedId===bottle.id)&&(!needsBrand(stock.ingredientId)||sourceRow.brandId===bottle.brandId);}
+          return !!bottle&&ownedIds.has(bottle.id)&&(catalogueRows?maps(bottle):bottleMapsIngredient(bottle,stock.ingredientId))&&(!selectedId||selectedId===bottle.id)&&(!needsBrand(stock.ingredientId)||sourceRow.brandId===bottle.brandId);}
         return pantryIds.has(stock.ingredientId)&&!selectedId&&!needsBrand(stock.ingredientId);
       });
       const explicit=binding&&candidates.find(stock=>stock.ingredientId===binding.ingredientId&&stock.bottleId===binding.bottleId);
@@ -385,6 +410,22 @@ export function evaluateVersion(context:MakingContext,versionId:string,servings=
     const required=claims.reduce((sum,claim)=>sum+claim.demand.amount,0);
     if(required>available.amount+1e-9)for(const claim of claims)claim.row.issues=sortedIssues([...claim.row.issues,'insufficient']);
   }
+  return rows;
+}
+
+/** Read current stock using the exact recipe, material rules and chosen supplies of this batch. */
+export function evaluateSessionRows(context:MakingContext,session:MakingSession):RowAvailability[]{
+  return evaluateRows(context,session.recipe,session.servings,session);
+}
+
+export function evaluateVersion(context:MakingContext,versionId:string,servings=1):VersionAvailability{
+  const version=context.catalogue.versions.find(item=>item.id===versionId);
+  const recipe=version?catalogueRecipe(context.catalogue,version):null;
+  if(!recipe||!version)throw Error(`unknown recipe version ${versionId}`);
+  let cachedFingerprint:string|undefined;const fingerprint=()=>cachedFingerprint??=recipeFingerprint(recipe);
+  const session=currentSession(context,recipe,servings,fingerprint);
+  const currentMaterials=materialSemantics(context.catalogue,recipe).rows;
+  const rows=evaluateRows(context,recipe,servings,session,currentMaterials);
   const requiredRows=rows.filter(row=>!row.optional),issues=new Set<FeasibilityIssue>(requiredRows.flatMap(row=>row.issues));
   const review=reviewFor(context.making,recipe,()=>context.catalogue.materialConcepts?.length||context.making.schemaVersion===2?readinessFingerprint(recipe,context.catalogue):fingerprint());
   if(!review?.toolsConfirmed)issues.add('tools-unconfirmed');
@@ -483,6 +524,14 @@ function assumptionsValue(value:unknown,path:string,rowIds?:Set<string>):MakingA
   for(const [key,value] of Object.entries(bottles)){identifier(key,`${path}.bottleIds key`);if(rowIds&&!rowIds.has(key))throw Error(`${path}.bottleIds: unknown row ${key}`);bottleIds[key]=identifier(value,`${path}.bottleIds.${key}`);}
   return{volumeMl:numericRecord(item.volumeMl,`${path}.volumeMl`,0,1_000_000),abv:numericRecord(item.abv,`${path}.abv`,0,100),dilutionMl:item.dilutionMl===null?null:number(item.dilutionMl,`${path}.dilutionMl`,0,1_000_000),bottleIds};
 }
+function longestMakingSteps(steps:RecipeVersion['steps']):readonly string[]{
+  return LOCALES.reduce((longest,locale)=>steps[locale].length>longest.length?steps[locale]:longest,steps.en);
+}
+
+export function resolveMakingSteps(steps:RecipeVersion['steps'],locale:Locale):readonly string[]{
+  return longestMakingSteps(steps).map((fallback,index)=>steps[locale][index]??steps.en[index]??fallback);
+}
+
 function sessionValue(value:unknown,path:string):MakingSession{
   const item=object(value,path);exactKeys(item,['id','consumptionId','recipe','fingerprint','servings','checkedRows','stepIndex','completed','consumptionApplied','startedAt','updatedAt','assumptions'],['materialSemantics','materialBindings'],path);
   const recipe=makingRecipeValue(item.recipe,`${path}.recipe`),fingerprint=text(item.fingerprint,`${path}.fingerprint`,{max:64});
@@ -499,7 +548,7 @@ function sessionValue(value:unknown,path:string):MakingSession{
     if(!row.allowedIngredientIds.includes(ingredientId)||!row.known)throw Error(`${path}.materialBindings: incompatible supply`);
     bindings[id]={ingredientId,...(binding.bottleId===undefined?{}:{bottleId:identifier(binding.bottleId,`${path}.materialBindings.${id}.bottleId`)})};
   }}
-  const steps=Math.max(...LOCALES.map(locale=>recipe.version.steps[locale].length));
+  const steps=longestMakingSteps(recipe.version.steps).length;
   return{id:identifier(item.id,`${path}.id`),consumptionId:identifier(item.consumptionId,`${path}.consumptionId`),recipe,fingerprint,
     servings:number(item.servings,`${path}.servings`,1,1_000,true),checkedRows,stepIndex:number(item.stepIndex,`${path}.stepIndex`,0,Math.max(0,steps-1),true),
     completed:boolean(item.completed,`${path}.completed`),consumptionApplied:boolean(item.consumptionApplied,`${path}.consumptionApplied`),startedAt:date(item.startedAt,`${path}.startedAt`),updatedAt:date(item.updatedAt,`${path}.updatedAt`),

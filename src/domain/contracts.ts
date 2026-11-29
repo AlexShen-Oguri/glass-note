@@ -2,6 +2,13 @@ export const LOCALES = ['en', 'zh', 'fr', 'de', 'es', 'ko', 'ja', 'it'] as const
 export type Locale = (typeof LOCALES)[number];
 export type Localized = Record<Locale, string>;
 export type UnitPreference = 'ml' | 'oz';
+
+export interface Preferences {
+  locale: Locale;
+  unit: UnitPreference;
+  motionPaused: boolean;
+}
+
 export type Flavour = 'citrus' | 'fruit' | 'floral' | 'herbal' | 'spice' | 'coffee';
 export type Taste = 'sour' | 'sweet' | 'bitter' | 'dry' | 'creamy' | 'refreshing';
 export type Strength = 'none' | 'low' | 'medium' | 'strong';

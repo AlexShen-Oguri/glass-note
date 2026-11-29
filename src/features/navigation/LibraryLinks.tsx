@@ -6,7 +6,7 @@ import type {Locale} from '../../domain/contracts';
 import {collectionCountState} from '../../domain/discovery/navigation-state';
 import {lib} from '../../i18n/library';
 import {nav, pantryCountLabel} from '../../i18n/navigation';
-import {colors} from '../../theme/tokens';
+import {colors, editorialType} from '../../theme/tokens';
 import {serif} from '../discovery/components';
 import {useFavorites} from '../../platform/FavoritesProvider';
 import {favoriteCopy} from '../../i18n/favorites';
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
   compactCard: {flexGrow: 1, flexBasis: 145, minHeight: 100, paddingVertical: 18, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: 12},
   compactIcon: {width: 26, height: 32, alignItems: 'center', justifyContent: 'center'},
   compactTitle: {fontFamily: serif, color: colors.text, fontSize: 21, lineHeight: 29},
-  compactNote: {fontSize: 12, lineHeight: 19, color: colors.accent, marginTop: 5},
+  compactNote: {fontSize: editorialType.control, lineHeight: 19, color: colors.accent, marginTop: 5},
   links: {gap: 0, marginTop: 30, borderTopWidth: 1, borderColor: colors.border},
   card: {minHeight: 140, paddingVertical: 24, borderBottomWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: 20},
   pantryCard: {backgroundColor: 'transparent'},
@@ -110,10 +110,10 @@ const styles = StyleSheet.create({
   pantryIcon: {backgroundColor: 'transparent'},
   iconText: {color: colors.accent, fontSize: 18, lineHeight: 24},
   copy: {flex: 1, minWidth: 0},
-  kicker: {color: colors.muted, fontSize: 10, lineHeight: 16, letterSpacing: 1.4, textTransform: 'uppercase'},
+  kicker: {color: colors.muted, fontSize: editorialType.control, lineHeight: 16, letterSpacing: 1.4, textTransform: 'uppercase'},
   title: {color: colors.text, fontFamily: serif, fontWeight: '400', fontSize: 28, lineHeight: 38, marginTop: 6},
-  description: {color: colors.secondary, fontSize: 13, lineHeight: 22, marginTop: 7, maxWidth: 600},
-  count: {color: colors.accent, fontSize: 12, lineHeight: 19, marginTop: 10},
+  description: {color: colors.secondary, fontSize: editorialType.control, lineHeight: 22, marginTop: 7, maxWidth: 600},
+  count: {color: colors.accent, fontSize: editorialType.control, lineHeight: 19, marginTop: 10},
   arrow: {color: colors.accent, fontSize: 21, lineHeight: 28},
   pressed: {opacity: 0.74},
 });

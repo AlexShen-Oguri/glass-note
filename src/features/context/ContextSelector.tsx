@@ -4,7 +4,7 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 import type {Locale} from '../../domain/contracts';
 import {OCCASIONS, SEASONS, type ContextSelection, type Occasion, type Season} from '../../domain/context/types';
 import {contextText, occasionLabel, seasonLabel} from '../../i18n/context';
-import {colors, radii} from '../../theme/tokens';
+import {colors, editorialType, radii} from '../../theme/tokens';
 
 function selectionSummary(locale: Locale, value: ContextSelection): string {
   const labels = [
@@ -32,7 +32,7 @@ function ContextChoice({label, selected, onPress}: {label: string; selected: boo
   );
 }
 
-export function ContextSelector({locale, value, onApply, description, editorial=false, compact=false}: {locale: Locale; value: ContextSelection; onApply: (value: ContextSelection) => void; description?: string;editorial?:boolean;compact?:boolean}) {
+export function ContextSelector({locale, value, onApply, description, editorial=false, compact=false, inline=false}: {locale: Locale; value: ContextSelection; onApply: (value: ContextSelection) => void; description?: string;editorial?:boolean;compact?:boolean;inline?:boolean}) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<ContextSelection>(value);
   const openEditor = () => {
@@ -49,24 +49,29 @@ export function ContextSelector({locale, value, onApply, description, editorial=
   };
   const selectOccasion = (occasion?: Occasion) => setDraft((current) => ({...current, occasion}));
   const selectSeason = (season?: Season) => setDraft((current) => ({...current, season}));
+  const title = contextText(locale, 'disclosureTitle');
+  const summary = selectionSummary(locale, value);
+  const compactLabel = value.occasion || value.season ? summary : title;
 
   return (
-    <View style={[styles.selector,editorial&&styles.selectorEditorial]}>
+    <View style={[styles.selector,editorial&&styles.selectorEditorial,inline&&styles.selectorInline,inline&&open&&styles.selectorExpanded]}>
       <Pressable
         aria-expanded={open}
         accessibilityRole="button"
+        accessibilityLabel={inline ? `${title} · ${summary}` : undefined}
         accessibilityState={{expanded: open}}
         onPress={open ? cancel : openEditor}
-        style={({pressed}) => [styles.disclosure,editorial&&styles.disclosureEditorial,editorial&&compact&&styles.disclosureCompact, pressed && styles.pressed]}
+        style={({pressed}) => [styles.disclosure,editorial&&styles.disclosureEditorial,editorial&&compact&&styles.disclosureCompact,inline&&styles.disclosureInline,pressed && styles.pressed]}
       >
-        <View style={[styles.disclosureCopy,editorial&&styles.disclosureCopyEditorial]}>
+        <View style={[styles.disclosureCopy,editorial&&styles.disclosureCopyEditorial,inline&&styles.disclosureCopyInline]}>
           <View style={styles.titleLine}>
-            <Text style={[styles.title,editorial&&styles.smallText]}>{contextText(locale, 'disclosureTitle')}</Text>
-            <Text style={[styles.optional,editorial&&styles.smallText]}>{contextText(locale, 'optional')}</Text>
+            {(!inline || !compact || open) && <Text style={[styles.title,(editorial||inline)&&styles.smallText,inline&&styles.inlineTitle]}>{title}</Text>}
+            {!inline&&<Text style={[styles.optional,editorial&&styles.smallText]}>{contextText(locale, 'optional')}</Text>}
           </View>
-          <Text style={[styles.summary,editorial&&styles.summaryEditorial]}>{selectionSummary(locale, value)}</Text>
+          <Text numberOfLines={inline ? 1 : undefined} style={[styles.summary,editorial&&styles.summaryEditorial,inline&&styles.inlineSummary]}>{inline&&compact&&!open ? compactLabel : summary}</Text>
         </View>
-        <Text style={[styles.disclosureAction,editorial&&styles.smallText]}>{contextText(locale, open ? 'cancel' : 'change')} {editorial?'↗':''}</Text>
+        {inline ? <Text aria-hidden style={styles.smallText}>{open?'⌃':'⌄'}</Text> :
+          <Text style={[styles.disclosureAction,editorial&&styles.smallText]}>{contextText(locale, open ? 'cancel' : 'change')} {editorial?'↗':''}</Text>}
       </Pressable>
       {open ? (
         <View style={styles.editor}>
@@ -85,7 +90,7 @@ export function ContextSelector({locale, value, onApply, description, editorial=
               {SEASONS.map((season) => <ContextChoice key={season} label={seasonLabel(locale, season)} selected={draft.season === season} onPress={() => selectSeason(season)} />)}
             </View>
           </View>
-          <View style={styles.actions}>
+          <View testID="context-actions" style={styles.actions}>
             <Pressable accessibilityRole="button" onPress={cancel} style={({pressed}) => [styles.cancel, pressed && styles.pressed]}><Text style={styles.cancelText}>{contextText(locale, 'cancel')}</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={apply} style={({pressed}) => [styles.apply, pressed && styles.pressed]}><Text style={styles.applyText}>{contextText(locale, 'apply')}</Text></Pressable>
           </View>
@@ -98,35 +103,41 @@ export function ContextSelector({locale, value, onApply, description, editorial=
 const styles = StyleSheet.create({
   selector: {width: '100%', marginTop: 20, borderTopWidth: 1, borderTopColor: colors.border, borderBottomWidth: 1, borderBottomColor: colors.border},
   selectorEditorial:{maxWidth:820,marginTop:0,marginBottom:6},
+  selectorInline:{width:'auto',minWidth:0,maxWidth:'100%',marginTop:0,borderTopWidth:0,borderBottomWidth:0},
+  selectorExpanded:{width:'100%'},
+  disclosureInline:{minHeight:44,minWidth:44,justifyContent:'flex-start',gap:4,paddingVertical:4},
+  disclosureCopyInline:{flexBasis:'auto',flexGrow:0,flexShrink:1,flexDirection:'row',alignItems:'baseline',gap:7},
+  inlineTitle:{whiteSpace:'nowrap'} as never,
+  inlineSummary:{marginTop:0,color:colors.accent,flexShrink:1,minWidth:0,whiteSpace:'nowrap'} as never,
   disclosureEditorial:{minHeight:44,paddingVertical:8},
-  disclosureCompact:{minHeight:33,paddingVertical:5},
+  disclosureCompact:{minHeight:44,paddingVertical:5},
   disclosureCopyEditorial:{flexDirection:'row',justifyContent:'space-between',alignItems:'baseline',gap:10,flexWrap:'wrap'},
-  smallText:{fontSize:11,lineHeight:18,fontWeight:'400',color:colors.muted},
-  summaryEditorial:{fontSize:11,lineHeight:18,marginTop:0,color:colors.accent},
+  smallText:{fontSize:editorialType.control,lineHeight:20,fontWeight:'400',color:colors.muted},
+  summaryEditorial:{fontSize:editorialType.control,lineHeight:20,marginTop:0,color:colors.accent},
   disclosure: {minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, paddingVertical: 9},
   disclosureCopy: {flex: 1, minWidth: 0},
   titleLine: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8, rowGap: 2},
-  title: {color: colors.text, fontSize: 15, lineHeight: 21, fontWeight: '700'},
-  optional: {color: colors.muted, fontSize: 12, lineHeight: 18},
-  summary: {color: colors.secondary, fontSize: 13, lineHeight: 19, marginTop: 2},
-  disclosureAction: {color: colors.accent, fontSize: 13, lineHeight: 19, fontWeight: '700'},
+  title: {color: colors.text, fontSize: editorialType.control, lineHeight: 21, fontWeight: '700'},
+  optional: {color: colors.muted, fontSize: editorialType.control, lineHeight: 18},
+  summary: {color: colors.secondary, fontSize: editorialType.control, lineHeight: 19, marginTop: 2},
+  disclosureAction: {color: colors.accent, fontSize: editorialType.control, lineHeight: 19, fontWeight: '700'},
   editor: {paddingBottom: 18, gap: 20},
   description: {color: colors.secondary, fontSize: 14, lineHeight: 22, maxWidth: 650},
   fieldGroup: {gap: 8},
-  fieldLabel: {color: colors.text, fontSize: 13, lineHeight: 19, fontWeight: '800'},
+  fieldLabel: {color: colors.text, fontSize: editorialType.dataLabel, lineHeight: 19, fontWeight: '800'},
   choices: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
-  choice: {minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.border, borderRadius: radii.small},
-  choiceSelected: {borderColor: colors.accent, backgroundColor: colors.accentDark},
-  focused: {borderColor: colors.amber},
+  choice: {minHeight: 44, minWidth: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radii.pill},
+  choiceSelected: {borderColor: colors.accent, backgroundColor: colors.accentSoft},
+  focused: {borderColor: colors.accent},
   pressed: {opacity: 0.7},
   radio: {width: 16, height: 16, borderWidth: 1, borderColor: colors.secondary, borderRadius: 8, alignItems: 'center', justifyContent: 'center'},
   radioSelected: {borderColor: colors.accent},
   radioDot: {width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent},
-  choiceText: {color: colors.secondary, fontSize: 13, lineHeight: 19, flexShrink: 1},
+  choiceText: {color: colors.secondary, fontSize: editorialType.control, lineHeight: 19, flexShrink: 1},
   choiceTextSelected: {color: colors.text, fontWeight: '700'},
-  actions: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, paddingTop: 2},
-  cancel: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: radii.pill},
-  cancelText: {color: colors.secondary, fontSize: 14, lineHeight: 20, fontWeight: '700'},
-  apply: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 18, borderRadius: radii.pill, backgroundColor: colors.accent},
-  applyText: {color: colors.background, fontSize: 14, lineHeight: 20, fontWeight: '800'},
+  actions: {flexDirection: 'row', alignItems: 'stretch', gap: 8, paddingTop: 2, alignSelf: 'flex-end', width: '100%', maxWidth: 360},
+  cancel: {flex: 1, minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.controlBorder},
+  cancelText: {textAlign: 'center', color: colors.secondary, fontSize: editorialType.control, lineHeight: 20, fontWeight: '700'},
+  apply: {flex: 1, minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accent},
+  applyText: {textAlign: 'center', color: colors.onAccent, fontSize: editorialType.control, lineHeight: 20, fontWeight: '800'},
 });

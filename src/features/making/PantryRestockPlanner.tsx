@@ -11,7 +11,7 @@ import type {Pantry} from '../../domain/ingredients/types';
 import {createCabinetPlanner, type CabinetPlan} from '../../domain/making/personalized-planning';
 import {pantryText} from '../../i18n/pantry';
 import {makingText} from '../../i18n/making';
-import {colors} from '../../theme/tokens';
+import {colors,radii,typography} from '../../theme/tokens';
 import {useApp} from '../../platform/AppProvider';
 import {useTaste} from '../../platform/TasteProvider';
 import {ContextSelector} from '../context/ContextSelector';
@@ -53,10 +53,7 @@ export function PantryRestockPlanner({pantry}: {pantry: Pantry}) {
   const activeFilters = [recipeQuery.bases, recipeQuery.brandIds, recipeQuery.ingredientIds, recipeQuery.excludedIngredientIds,
     recipeQuery.methods, recipeQuery.flavours, recipeQuery.tastes, recipeQuery.strengths, recipeQuery.approachability, recipeQuery.excluded]
     .reduce<number>((total, values) => total + (values?.length ?? 0), Number(Boolean(recipeQuery.preparationDisclosed)));
-  const closeFilters = () => {
-    setFilterOpen(false);
-    setTimeout(() => filterTrigger.current?.focus?.(), 0);
-  };
+  const closeFilters = () => setFilterOpen(false);
   const retry = async () => {
     setRetrying(true);
     try {await taste.retry();} finally {setRetrying(false);}
@@ -112,7 +109,7 @@ export function PantryRestockPlanner({pantry}: {pantry: Pantry}) {
     </Pressable> : null}
     <FilterSheet visible={filterOpen} locale={locale} draft={recipeDraft} onChange={setRecipeDraft}
       onApply={() => {setRecipeQuery(recipeDraft); setLimit(6); closeFilters();}}
-      onReset={() => setRecipeDraft({})} onClose={closeFilters} pauseMotion={!motionEnabled}/>
+      onReset={() => setRecipeDraft({})} onClose={closeFilters} triggerRef={filterTrigger} pauseMotion={!motionEnabled}/>
   </View>;
 }
 
@@ -164,13 +161,13 @@ const styles = StyleSheet.create({
   body: {color: colors.secondary, fontSize: 16, lineHeight: 26, maxWidth: 820}, meta: {color: colors.muted, fontSize: 13, lineHeight: 21},
   controls: {flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center'},
   choiceGroup: {flexDirection: 'row', gap: 12, alignItems: 'stretch'}, choiceButton: {flex: 1, minWidth: 0, alignSelf: 'stretch'},
-  button: {minHeight: 44, paddingHorizontal: 16, paddingVertical: 11, borderWidth: 1, borderColor: colors.border, alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center'},
-  selected: {backgroundColor: colors.accentDark, borderColor: colors.accent}, buttonText: {fontSize: 14, lineHeight: 22, color: colors.accent, textAlign: 'center'}, pressed: {opacity: 0.7},
+  button: {minHeight: 44, paddingHorizontal: 16, paddingVertical: 11, borderRadius:radii.pill,borderWidth: 1, borderColor: colors.controlBorder, alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center'},
+  selected: {backgroundColor: colors.accentSoft, borderColor: colors.accent}, buttonText: {fontSize: 15, lineHeight: 22, color: colors.accent, textAlign: 'center'}, pressed: {opacity: 0.7},
   notice: {gap: 10, alignItems: 'flex-start'}, disabled: {opacity: 0.5},
-  search: {fontSize: 16, lineHeight: 24, color: colors.text, borderWidth: 1, borderColor: colors.border, minHeight: 48, paddingHorizontal: 13, paddingVertical: 11, backgroundColor: colors.background},
+  search: {fontSize: 16, lineHeight: 24, color: colors.text, borderWidth: 1, borderColor: colors.controlBorder, minHeight: 48, paddingHorizontal: 13, paddingVertical: 11, backgroundColor: colors.background},
   plan: {paddingVertical: 26, gap: 12, borderTopWidth: 1, borderTopColor: colors.border}, lead: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 16},
   grow: {flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 8}, planTitle: {fontFamily: serif, color: colors.text, fontSize: 26, lineHeight: 36},
-  gain: {fontSize: 18, lineHeight: 28, color: colors.accent}, ready: {fontSize: 14, lineHeight: 23, color: colors.accent}, review: {fontSize: 14, lineHeight: 23, color: colors.amber},
+  gain: {fontFamily:typography.latinDisplay,fontSize: 31, lineHeight: 37, color: colors.accent}, ready: {fontSize: 14, lineHeight: 23, color: colors.accent}, review: {fontSize: 14, lineHeight: 23, color: colors.accent},
   link: {minHeight: 44, justifyContent: 'center', paddingVertical: 8}, linkText: {fontSize: 15, lineHeight: 24, color: colors.accent},
   drink: {gap: 8, paddingVertical: 16, borderTopWidth: 1, borderTopColor: colors.border}, drinkTitle: {fontFamily: serif, color: colors.text, fontSize: 22, lineHeight: 32},
   version: {gap: 6, paddingBottom: 12}, empty: {gap: 12, paddingVertical: 24},

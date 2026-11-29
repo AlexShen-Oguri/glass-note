@@ -11,6 +11,8 @@ const copy={
   selected:['Selected recipes · {count}','目标酒款 · {count}','Recettes choisies · {count}','Ausgewählte Rezepte · {count}','Recetas seleccionadas · {count}','선택한 레시피 · {count}','選択したレシピ · {count}','Ricette scelte · {count}'],
   pending:['To buy · {count}','待购入 · {count}','À acheter · {count}','Zu kaufen · {count}','Por comprar · {count}','구매 예정 · {count}','購入予定 · {count}','Da comprare · {count}'],
   bought:['Bought · {count}','已购入 · {count}','Achetés · {count}','Gekauft · {count}','Comprados · {count}','구매 완료 · {count}','購入済み · {count}','Acquistati · {count}'],
+  confirmAction:['Bought · Add','已购入，入柜','Acheté, ajouter','Kauf eintragen','Añadir compra','구매 완료 · 추가','購入済み・追加','Aggiungi al bar'],
+  removeItemAction:['Remove','移除','Retirer','Entfernen','Quitar','삭제','削除','Rimuovi'],
   confirm:['Bought: {ingredient} — add to cabinet','已购入{ingredient}，加入酒柜','Acheté : {ingredient} — ajouter au placard','{ingredient} gekauft — zum Vorrat','Comprado: {ingredient} — añadir a despensa','{ingredient} 구매 완료 — 보관함 추가','{ingredient}を購入済み：酒棚に追加','Acquistato: {ingredient} — aggiungi alla dispensa'],
   removeItem:['Remove {ingredient} from shopping','从购物单移除{ingredient}','Retirer {ingredient} des courses','{ingredient} aus Einkaufsliste entfernen','Quitar {ingredient} de compras','장보기에서 {ingredient} 삭제','買い物から{ingredient}を削除','Rimuovi {ingredient} dalla spesa'],
   removeTarget:['Remove recipe: {recipe}','移除目标酒款：{recipe}','Retirer la recette : {recipe}','Rezept entfernen: {recipe}','Quitar receta: {recipe}','레시피 삭제: {recipe}','レシピを削除：{recipe}','Rimuovi ricetta: {recipe}'],

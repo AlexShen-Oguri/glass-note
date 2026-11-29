@@ -10,7 +10,7 @@ Flavour profiles, occasion tags, translations and alcohol estimates are editoria
 
 ## Images
 
-[The cocktail manifest](../../assets/styled/manifest.json) records AI-generated delivery images, reference/source URLs and recorded reference/output checks. These are original illustrative outputs, not the referenced photographs. A review flag is historical metadata, not a licence or independent re-review of the current release.
+[The daylight manifest](../../assets/daylight/manifest.json) records the full catalogue’s Codex ImageGen illustrations, source URLs, and glass and garnish review. Generation prompts and local working-file references stay in the private repository. The 1024 px JPEG squares and 480 px thumbnails are registered in the local media map. Twenty-nine cover pairs are registered separately for daily rotation. [The archived styled manifest](../../assets/styled/manifest.json) retains earlier illustrations and their upstream provenance as generation evidence. The application registers daylight assets and cover pairs for the catalogue. The archived files stay in source and outside the static export. Review flags describe the date and scope of the recorded visual checks.
 
 [Retained photographs](../../assets/photos/ATTRIBUTION.md) retain their individual attribution and licence terms. [Bottle media](../../assets/bottles/README.md) retain product-image provenance and unresolved rights. MIT covers application code, not these third-party assets or trademarks.
 

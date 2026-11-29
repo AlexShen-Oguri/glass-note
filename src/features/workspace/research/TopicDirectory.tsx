@@ -6,9 +6,10 @@ import type {ResearchTopic} from '../../../content/topics';
 import type {Locale} from '../../../domain/contracts';
 import {buildTopicDirectory, directoryCountries, directoryPage, filterTopicDirectory, sortTopicDirectory, topicYearLabel, type DirectoryKind, type DirectoryKindFilter, uniqueWorkCount} from '../../../domain/research/directory';
 import {topicCountryText, topicDirectoryText} from '../../../i18n/topic-directory';
-import {colors, radii} from '../../../theme/tokens';
+import {colors, editorialType, radii, typography} from '../../../theme/tokens';
 import {serif} from '../../discovery/components';
 import {Heading} from '../../navigation/Heading';
+import {Chip} from '../controls';
 
 const PAGE_SIZE = 12;
 
@@ -26,16 +27,6 @@ function entryMeta(topic: ResearchTopic): string {
     : [city, region].filter(Boolean).join(' · ');
   const parts = [topicYearLabel(topic), location].filter(Boolean);
   return parts.join(' · ');
-}
-
-function Choice({label, selected, onPress}: {label: string; selected: boolean; onPress: () => void}) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityState={{selected}} aria-pressed={selected}
-      accessibilityLabel={label} onPress={onPress}
-      style={({pressed}) => [styles.choice, selected && styles.choiceSelected, pressed && styles.pressed]}>
-      <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text>
-    </Pressable>
-  );
 }
 
 export default function TopicDirectory({topics, locale, onSelect}: {topics: readonly ResearchTopic[]; locale: Locale; onSelect: (topic: ResearchTopic) => void}) {
@@ -72,9 +63,9 @@ export default function TopicDirectory({topics, locale, onSelect}: {topics: read
         <View style={styles.filterBlock}>
           <Text style={styles.label}>{topicDirectoryText(locale, 'categoryLabel')}</Text>
           <View style={styles.choiceRow}>
-            <Choice label={topicDirectoryText(locale, 'allTopics')} selected={kind === 'all'} onPress={() => changeKind('all')} />
-            <Choice label={topicDirectoryText(locale, 'competitions')} selected={kind === 'competition'} onPress={() => changeKind('competition')} />
-            <Choice label={topicDirectoryText(locale, 'bars')} selected={kind === 'bar'} onPress={() => changeKind('bar')} />
+            <Chip label={topicDirectoryText(locale, 'allTopics')} selected={kind === 'all'} onPress={() => changeKind('all')} />
+            <Chip label={topicDirectoryText(locale, 'competitions')} selected={kind === 'competition'} onPress={() => changeKind('competition')} />
+            <Chip label={topicDirectoryText(locale, 'bars')} selected={kind === 'bar'} onPress={() => changeKind('bar')} />
           </View>
         </View>
 
@@ -88,8 +79,8 @@ export default function TopicDirectory({topics, locale, onSelect}: {topics: read
             <Text style={styles.countryAction}>{topicDirectoryText(locale, countryOpen ? 'closeCountries' : 'chooseCountry')}</Text>
           </Pressable>
           {countryOpen ? <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={styles.countryViewport} contentContainerStyle={styles.countryList}>
-            <Choice label={topicDirectoryText(locale, 'allCountries')} selected={country === null} onPress={() => changeCountry(null)} />
-            {countries.map((code) => <Choice key={code} label={topicCountryText(locale, code)} selected={country === code} onPress={() => changeCountry(code)} />)}
+            <Chip label={topicDirectoryText(locale, 'allCountries')} selected={country === null} onPress={() => changeCountry(null)} />
+            {countries.map((code) => <Chip key={code} label={topicCountryText(locale, code)} selected={country === code} onPress={() => changeCountry(code)} />)}
           </ScrollView> : null}
         </View>
 
@@ -151,35 +142,31 @@ const styles = StyleSheet.create({
   body:{color:colors.secondary,fontSize:14,lineHeight:23,maxWidth:720},
   controls:{gap:16,paddingVertical:18,borderTopWidth:1,borderBottomWidth:1,borderColor:colors.border},
   filterBlock:{gap:8},countryBlock:{gap:8},searchBlock:{gap:8},
-  label:{color:colors.secondary,fontSize:12,lineHeight:19,fontWeight:'700'},
+  label:{color:colors.secondary,fontSize:editorialType.metadata,lineHeight:19,fontWeight:'700'},
   choiceRow:{flexDirection:'row',flexWrap:'wrap',gap:8},
-  choice:{minHeight:44,justifyContent:'center',paddingHorizontal:14,paddingVertical:10,borderWidth:1,borderColor:colors.border,borderRadius:radii.small,backgroundColor:colors.raised},
-  choiceSelected:{borderColor:colors.accent,backgroundColor:colors.accentDark},
-  choiceText:{color:colors.secondary,fontSize:13,lineHeight:19,fontWeight:'700'},
-  choiceTextSelected:{color:colors.text},
-  countrySummary:{minHeight:48,flexDirection:'row',flexWrap:'wrap',alignItems:'center',alignContent:'center',justifyContent:'space-between',gap:10,paddingHorizontal:12,borderWidth:1,borderColor:colors.border,borderRadius:radii.small,backgroundColor:colors.background},
-  countryValue:{color:colors.text,fontSize:14,lineHeight:20,fontWeight:'700'},
-  countryAction:{color:colors.accent,fontSize:12,lineHeight:18,fontWeight:'700'},
+  countrySummary:{minHeight:48,flexDirection:'row',flexWrap:'wrap',alignItems:'center',alignContent:'center',justifyContent:'space-between',gap:10,paddingHorizontal:12,borderWidth:1,borderColor:colors.border,borderRadius:radii.pill,backgroundColor:colors.background},
+  countryValue:{color:colors.text,fontSize:editorialType.control,lineHeight:20,fontWeight:'700'},
+  countryAction:{color:colors.accent,fontSize:editorialType.control,lineHeight:18,fontWeight:'700'},
   countryViewport:{maxHeight:232,borderWidth:1,borderColor:colors.border,borderRadius:radii.small},
   countryList:{flexDirection:'row',flexWrap:'wrap',gap:8,padding:10},
-  search:{minHeight:48,justifyContent:'center',borderWidth:1,borderColor:colors.border,borderRadius:radii.small,backgroundColor:colors.background,paddingHorizontal:12},
+  search:{minHeight:48,justifyContent:'center',borderWidth:1,borderColor:colors.controlBorder,borderRadius:radii.small,backgroundColor:colors.background,paddingHorizontal:12},
   searchFocused:{borderColor:colors.accent,outlineColor:colors.accent,outlineStyle:'solid',outlineWidth:2,outlineOffset:2} as never,
   searchInput:{minHeight:46,color:colors.text,fontSize:15,outlineStyle:'none'} as never,
-  resultCount:{color:colors.muted,fontSize:12,lineHeight:19,fontVariant:['tabular-nums']},
+  resultCount:{color:colors.muted,fontSize:editorialType.metadata,lineHeight:19,fontVariant:['tabular-nums']},
   group:{gap:10},
-  groupTitle:{color:colors.secondary,fontSize:13,lineHeight:20,fontWeight:'800'},
+  groupTitle:{color:colors.secondary,fontSize:editorialType.dataLabel,lineHeight:20,fontWeight:'800'},
   list:{borderTopWidth:1,borderColor:colors.border},
   row:{minHeight:78,flexDirection:'row',alignItems:'center',gap:14,paddingVertical:14,borderBottomWidth:1,borderColor:colors.border},
   rowPressed:{backgroundColor:colors.raised},
   rowCopy:{flex:1,minWidth:0,gap:3},
   rowTitle:{color:colors.text,fontFamily:serif,fontSize:20,lineHeight:27},
-  rowMeta:{color:colors.muted,fontSize:12,lineHeight:18},
-  rowCount:{color:colors.accent,fontSize:12,lineHeight:18,fontWeight:'700',textAlign:'right',fontVariant:['tabular-nums'],maxWidth:'30%'},
+  rowMeta:{color:colors.muted,fontSize:editorialType.control,lineHeight:21},
+  rowCount:{color:colors.accent,fontFamily:typography.latinDisplay,fontSize:18,lineHeight:25,textAlign:'right',fontVariant:['tabular-nums'],maxWidth:'30%'},
   empty:{gap:8,paddingVertical:20,borderTopWidth:1,borderBottomWidth:1,borderColor:colors.border},
   emptyTitle:{color:colors.text,fontFamily:serif,fontSize:21,lineHeight:28},
   clear:{minHeight:44,alignSelf:'flex-start',justifyContent:'center',paddingVertical:10,paddingRight:12},
-  clearText:{color:colors.accent,fontSize:13,lineHeight:19,fontWeight:'700'},
-  more:{minHeight:48,alignSelf:'stretch',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:colors.border,borderRadius:radii.small},
-  moreText:{color:colors.accent,fontSize:13,lineHeight:19,fontWeight:'700'},
+  clearText:{color:colors.accent,fontSize:editorialType.control,lineHeight:19,fontWeight:'700'},
+  more:{minHeight:48,alignSelf:'stretch',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:colors.controlBorder,borderRadius:radii.pill},
+  moreText:{color:colors.accent,fontSize:editorialType.control,lineHeight:19,fontWeight:'700'},
   pressed:{opacity:0.72},
 });

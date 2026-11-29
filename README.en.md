@@ -6,11 +6,11 @@ Find a drink for tonight, make it with what you have, and remember what you enjo
 
 **367 cocktails · 371 source versions · 1,042 bottles · 8 interface languages**
 
-![The current Glass Notes home screen in English, with an ivory-on-green interface, a coupe model and three randomly selected drinks](docs/images/home-en.png)
+![The Glass Notes home screen in English with the daily cover and three archive drinks](docs/images/home-en.png)
 
 [Features](#features) · [Get started](#get-started) · [Local data](#local-data-and-backups) · [Development](#development-and-builds) · [Sources and licence](#sources-and-licence)
 
-[Open the website](https://glass-notes.pages.dev/) · [Download Windows / macOS 1.1.0](https://github.com/AlexShen-Oguri/glass-note/releases/tag/v1.1.0)
+[Open the website](https://glass-notes.pages.dev/) · [Download Windows / macOS 1.2.0](https://github.com/AlexShen-Oguri/glass-note/releases/tag/v1.2.0)
 
 Use it in a desktop or phone browser, or download the Windows or macOS app. No account is needed, and personal records stay on your device.
 
@@ -20,7 +20,7 @@ Use it in a desktop or phone browser, or download the Windows or macOS app. No a
 
 Start with **Find my glass** on the home screen. Choose a mode, then explore aroma, taste, strength and the first-sip experience. Select several options or skip a question. Occasion, season and your saved taste memory are optional.
 
-Your choices visibly change the glass beside the questions. Citrus, fruit, floral, herbal, spice and coffee bring different garnishes and liquid colours; palate, strength and first sip shape the continuing ripples and liquid movement. These are visual expressions of flavour, rather than an actual recipe or measured alcohol content.
+As you answer, the page updates the closest drink, its photo and the number of matching recipes. On phones, this preview sits below the question.
 
 | Have a drink | Mix it myself |
 | --- | --- |
@@ -29,9 +29,9 @@ Your choices visibly change the glass beside the questions. Citrus, fruit, flora
 
 If your cupboard is empty, you can add ingredients or choose by taste first. Before making a drink, check the recipe for quantities, equipment and ingredients that need advance preparation.
 
-![The actual English aroma screen: Floral changes the drink to violet and adds a flower garnish](docs/images/flavours-en.png)
+![The English aroma selection screen with Floral selected and the closest drink shown](docs/images/flavours-en.png)
 
-Choose **Find my glass** to reveal the recommendations: the questions fade, the coupe moves to the centre and turns, then the results appear. Skip the motion to read the results immediately. Each suggestion retains its matching source version and reasons; the layout adapts to a single drink, a pair or a larger selection.
+Choose **Find my glass** to reveal the recommendations. The preview photo carries into the top result, followed by the results heading and recipes. Skip the motion to read the results immediately. Each suggestion retains its matching source version and reasons; the layout adapts to a single drink, a pair or a larger selection.
 
 ### Browse a visual catalogue and keep the right version
 
@@ -107,11 +107,11 @@ Chinese, English, French, German, Spanish, Korean, Japanese and Italian are avai
 
 All features are available in desktop and phone browsers. Switch liquid measures between ml and fl oz; other measures keep their original units.
 
-Deep green, ivory, large display type and fine rules connect the home screen, discovery and personal records. Each fresh home visit draws three different drinks from the catalogue with direct recipe links; resizing or changing language keeps that selection. Cocktail images move from the catalogue into recipe details, while flavour choices remain connected to the coupe.
+Paper, ink, ultramarine, large display type and fine rules connect the pages. The cover drink changes with the local date. Each fresh home visit also draws three drinks with direct recipe links. Resizing or changing language keeps that selection. Photos carry from the catalogue into recipe details.
 
-On phones, the coupe has its own content area and scrolls with the page. Home images, question titles and choices follow the content flow, keeping the model clear of text and controls.
+Phones use a one-line masthead and bottom tabs. Home photos, question titles and choices follow the reading order.
 
-Pause motion at any time, or use the system's reduced-motion preference. Continuing animation stops in the background or when the model is offscreen. The screenshots show the running app; some screens have since changed.
+Pause motion at any time or use the system's reduced-motion preference. Motion pauses when the page goes into the background.
 
 ## Local data and backups
 
@@ -153,7 +153,7 @@ Open http://127.0.0.1:4173. Rebuild after source changes. The preview server is 
 
 ## Development and builds
 
-Expo, React Native and TypeScript share interface and domain code. Phone use targets the website; the Windows and macOS apps use Tauri 2 to load a static Web export. Web and desktop use a Three.js coupe with GSAP transitions. Phones use the website; native mobile development tools and iOS export have been removed. Fonts and catalogue content are bundled. Runtime use requires no application backend, database or model API key.
+Expo, React Native and TypeScript share interface and domain code. Phone use targets the website; the Windows and macOS apps use Tauri 2 to load a static Web export. Web and desktop use GSAP for title and photo transitions. Fonts and catalogue content are bundled. Runtime use requires no application backend, database or model API key.
 
 ```sh
 npm run browser:install
@@ -181,7 +181,7 @@ npm run desktop:test
 npm run desktop:build -- --target universal-apple-darwin
 ```
 
-`.github/workflows/desktop-release.yml` builds on Windows and macOS runners when a version tag is pushed or the workflow is dispatched manually. Checks default to Windows installation and marker-file preservation from 1.0.0, and macOS architectures and signing. Publish the artifacts to GitHub Release after verification. Linux packaging is not configured.
+`.github/workflows/desktop-release.yml` builds on Windows and macOS runners when a version tag is pushed or the workflow is dispatched manually. Checks default to Windows installation and marker-file preservation from 1.1.0, and macOS architectures and signing. Publish the artifacts to GitHub Release after verification. Linux packaging is not configured.
 
 Use the [Windows/macOS upgrade acceptance guide (Chinese)](docs/DESKTOP-ACCEPTANCE.md) to verify replacement installs and valid personal-record preservation. It distinguishes the existing CI marker-file/bundle checks from business-data acceptance.
 
@@ -209,7 +209,7 @@ See [architecture](docs/ARCHITECTURE.md), [hosting](docs/HOSTING.md) and [contri
 
 ## Releases and feedback
 
-See the [1.1.0 release notes and checksums](https://github.com/AlexShen-Oguri/glass-note/releases/tag/v1.1.0) for changes, tested scope and download verification.
+See the [1.2.0 release notes and checksums](https://github.com/AlexShen-Oguri/glass-note/releases/tag/v1.2.0) for changes, tested scope and download verification.
 
 For ordinary bug reports, include reproduction steps, platform and version. Do not attach personal backups, credentials or private information.
 

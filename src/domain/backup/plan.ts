@@ -1,4 +1,4 @@
-import type {Preferences} from '../../platform/preferences';
+import type {Preferences} from '../contracts';
 import type {LabIngredient,LabProject,LabVersion} from '../lab/types';
 import type {PrivateIngredient,PrivateRecipe,PrivateRecipeContent,PrivateRecipeOrigin} from '../private-recipes/types';
 import {canonicalJson,semanticFingerprint} from './canonical';

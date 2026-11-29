@@ -104,10 +104,75 @@ test('new session freezes allowed materials and deducts its real supply after ca
   const restored=making.parseMakingState(JSON.stringify(stored));
   const changed={...ctx,catalogue:{...ctx.catalogue,materialConcepts:[]}};
   assert(making.evaluateVersion(changed,ctx.catalogue.versions[0]!.id).issues.includes('missing'));
+  assert.deepEqual(making.evaluateSessionRows(changed,restored.sessions[0]!)[0]!.issues,[]);
   const plan=making.planConsumption(restored.sessions[0]!,restored,[],[],ctx.pantry);
   assert.deepEqual(plan.deductions,[{ingredientId:'bourbon-whiskey',amount:30,unit:'ml'}]);
   assert.equal(making.applyConsumption(plan,restored,later,[],[],ctx.pantry).stock[0]!.amount,30);
   assert.deepEqual(making.planConsumption(session,stored,[],[],{ingredientIds:[],brandsByIngredient:{}}).skippedRowIds,[making.rowId(session.recipe,0)]);
+});
+
+test('cabinet quantities stay attached to the owned bottle or pantry item that supplied them',()=>{
+  const ctx=fixture();
+  ctx.catalogue=catalogueData;
+  ctx.bottles=bottleData;
+  ctx.ownedBottleIds=['bombay-sapphire-london-dry'];
+  ctx.making.stock=[{ingredientId:'gin',bottleId:'tanqueray-london-dry',amount:450,unit:'ml'}];
+  const fallback=making.cabinetStockForMaterial(ctx,'gin');
+  assert.equal(fallback.bottle?.id,'bombay-sapphire-london-dry');
+  assert.equal(fallback.stock,undefined);
+
+  ctx.making.stock=[{ingredientId:'gin',bottleId:'bombay-sapphire-london-dry',amount:150,unit:'ml'}];
+  assert.equal(making.cabinetStockForMaterial(ctx,'gin').stock?.amount,150);
+
+  ctx.pantry.ingredientIds.push('gin');
+  ctx.making.stock=[{ingredientId:'gin',amount:225,unit:'ml'}];
+  const generic=making.cabinetStockForMaterial(ctx,'gin');
+  assert.equal(generic.stock?.amount,225);
+  assert.equal(generic.bottle,undefined);
+});
+
+test('manually registered source brands are present with an unknown quantity in both saved formats',()=>{
+  const ctx=fixture();
+  ctx.catalogue=catalogueData;
+  ctx.pantry={ingredientIds:['campari'],brandsByIngredient:{campari:['brand-campari']}};
+  ctx.making.stock=[];
+  const recipe=making.recipeSnapshot(catalogueData,'negroni-iba')!;
+  const legacy=making.createSession(recipe,'legacy-campari',now);
+  const current=making.createSession(recipe,'current-campari',now,ctx);
+  for(const session of [legacy,current]){
+    const campari=making.evaluateSessionRows(ctx,session).find(row=>row.ingredientId==='campari');
+    assert.deepEqual(campari?.issues,['quantity-unknown']);
+  }
+});
+
+test('a frozen actual bottle retains its measured quantity when calculator assumptions disagree',()=>{
+  const ctx=fixture([{ingredientId:'gin',amount:30,unit:'ml'}]);
+  ctx.pantry={ingredientIds:[],brandsByIngredient:{}};
+  ctx.bottles=bottleData;
+  ctx.ownedBottleIds=['tanqueray-london-dry','bombay-sapphire-london-dry'];
+  ctx.making.stock=[{ingredientId:'gin',bottleId:'tanqueray-london-dry',amount:150,unit:'ml'}];
+  const recipe=making.recipeSnapshot(ctx.catalogue,ctx.catalogue.versions[0]!.id)!;
+  const saved=making.createSession(recipe,'bound-gin',now,ctx);
+  const id=making.rowId(recipe,0);
+  assert.equal(saved.materialBindings?.[id]?.bottleId,'tanqueray-london-dry');
+  const session=making.updateSession(saved,{assumptions:{...saved.assumptions,bottleIds:{[id]:'bombay-sapphire-london-dry'}}},later);
+  assert.deepEqual(making.evaluateSessionRows(ctx,session)[0]!.issues,[]);
+});
+
+test('a remapped bottle cannot confirm or offer a stale stock entry for its frozen ingredient',()=>{
+  const ctx=fixture();
+  const bottle=bottleData.find(item=>item.id==='buffalo-trace-bourbon')!;
+  ctx.pantry={ingredientIds:[],brandsByIngredient:{}};
+  ctx.bottles=[bottle];
+  ctx.ownedBottleIds=[bottle.id];
+  ctx.making.stock=[{ingredientId:'bourbon-whiskey',bottleId:bottle.id,amount:450,unit:'ml'}];
+  const recipe=making.recipeSnapshot(ctx.catalogue,ctx.catalogue.versions[0]!.id)!;
+  const saved=making.createSession(recipe,'remapped-whiskey',now,ctx);
+  const id=making.rowId(recipe,0);
+  assert.deepEqual(saved.materialBindings?.[id],{ingredientId:'bourbon-whiskey',bottleId:bottle.id});
+  ctx.bottles=[{...bottle,ingredientIds:['scotch-whisky']}];
+  assert.deepEqual(making.sessionSupplyOptions(saved,ctx,id),[{ingredientId:'scotch-whisky',bottleId:bottle.id}]);
+  assert.ok(making.evaluateSessionRows(ctx,saved)[0]!.issues.includes('missing'));
 });
 
 test('legacy sessions stay exact and can resume their saved snapshot after recipe edits',()=>{

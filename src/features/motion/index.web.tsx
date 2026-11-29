@@ -3,7 +3,7 @@ import {View,type StyleProp,type ViewStyle} from 'react-native';
 import {transitionDuration} from '../../domain/discovery/motion';
 import {motionData} from './attributes';
 import {element,useGSAP} from './gsap.web';
-import {relayEntrance,livePart} from './choreography.web';
+import {hasPhotoHandoff,relayEntrance,livePart} from './choreography.web';
 import {useMotionStatus} from './useMotionEnabled';
 export {useMotionEnabled} from './useMotionEnabled';
 export {MotionPhotoRelay} from './PhotoRelay';
@@ -23,7 +23,8 @@ export function MotionTransition({children,changeKey,kind='page',style,disabled=
     const observer=new MutationObserver(()=>attempt());
     const attempt=contextSafe(()=>{
       const live=(selector:string)=>Array.from(node.querySelectorAll<HTMLElement>(selector)).some(livePart);
-      if(live('[data-motion-reveal]')||(kind==='page'&&live('[data-motion-transition="step"],[data-motion-transition="completion"]'))){played.current=changeKey;observer.disconnect();return;}
+      const returningToResults=hasPhotoHandoff()&&live('[data-motion-reveal][data-reveal-phase="complete"]');
+      if((live('[data-motion-reveal]')&&!returningToResults)||(kind==='page'&&live('[data-motion-transition="step"],[data-motion-transition="completion"]'))){played.current=changeKey;observer.disconnect();return;}
       entrance=relayEntrance(node,undefined,kind==='card');
       if(entrance){played.current=changeKey;observer.disconnect();}
     });

@@ -1,6 +1,6 @@
 {
   "name": "glass-notes",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "license": "MIT",
   "main": "expo-router/entry",
@@ -23,6 +23,8 @@
     "desktop:test": "node scripts/desktop.mjs test",
     "desktop:check": "node scripts/desktop.mjs check",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "lint:prune": "eslint src --prune-suppressions",
     "test": "node --import tsx --test src/domain/search/*.test.ts src/domain/discovery/*.test.ts src/domain/bottles/*.test.ts src/domain/guided/*.test.ts src/domain/context/*.test.ts src/domain/ingredients/*.test.ts src/domain/private-recipes/*.test.ts src/domain/backup/*.test.ts src/domain/making/*.test.ts src/domain/shopping/*.test.ts src/domain/taste/*.test.ts src/domain/order/*.test.ts src/i18n/*.test.ts src/content/*.test.ts src/content/localization/*.test.ts src/platform/*.test.ts scripts/*.test.mjs",
     "browser:install": "node scripts/browser.mjs install",
     "test:e2e": "node scripts/browser.mjs test"
@@ -47,17 +49,21 @@
     "react-native": "0.86.3",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
-    "react-native-web": "^0.21.2",
-    "three": "0.180.0"
+    "react-native-web": "^0.21.2"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.64.0",
     "@tauri-apps/cli": "2.11.4",
     "@types/node": "26.4.1",
     "@types/react": "~19.2.2",
+    "eslint": "10.15.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.14.0",
     "sharp": "0.35.5",
     "tsx": "4.23.13",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "typescript-eslint": "8.73.0"
   },
   "overrides": {
     "decode-uri-component": "0.5.1",

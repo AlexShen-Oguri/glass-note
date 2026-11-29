@@ -1,4 +1,5 @@
 import React,{useRef} from 'react';
+import {colors} from '../../theme/tokens';
 import {useViewport} from '../discovery/components';
 import {gsap,useGSAP} from './gsap.web';
 import {subscribeRelayTrace} from './choreography.web';
@@ -18,5 +19,5 @@ export function RelayTrace(){
     });
     play();return subscribeRelayTrace(play);
   },{scope:svg,dependencies:[enabled,width,height],revertOnUpdate:true});
-  return <svg ref={svg} aria-hidden="true" data-motion-relay-trace="" viewBox={`0 0 ${width} ${height}`} style={{position:'fixed',inset:0,width:'100%',height:'100%',pointerEvents:'none',opacity:0,zIndex:3}}><path ref={path} d={`M ${width*.48} ${height*.72} C ${width*.58} ${height*.68}, ${width*.64} ${height*.27}, ${width*.86} ${height*.37}`} fill="none" stroke="#d4ad73" strokeWidth="1"/></svg>;
+  return <svg ref={svg} aria-hidden="true" data-motion-relay-trace="" viewBox={`0 0 ${width} ${height}`} style={{position:'fixed',inset:0,width:'100%',height:'100%',pointerEvents:'none',opacity:0,zIndex:3}}><path ref={path} d={`M ${width*.48} ${height*.72} C ${width*.58} ${height*.68}, ${width*.64} ${height*.27}, ${width*.86} ${height*.37}`} fill="none" stroke={colors.accent} strokeWidth="1"/></svg>;
 }

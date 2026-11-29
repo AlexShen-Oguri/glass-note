@@ -4,7 +4,7 @@ import {Linking, Pressable, StyleSheet, Text, View} from 'react-native';
 import type {Locale} from '../../domain/contracts';
 import {getRecipePreparation} from '../../domain/preparations';
 import {preparationCopy} from '../../i18n/preparations';
-import {colors, radii} from '../../theme/tokens';
+import {colors, editorialType, radii} from '../../theme/tokens';
 import {serif} from '../discovery/components';
 
 export interface PreparationPanelProps {
@@ -120,10 +120,10 @@ const styles = StyleSheet.create({
   heading: {minHeight: 88, paddingHorizontal: 20, paddingVertical: 20, flexDirection: 'row', alignItems: 'center', gap: 16},
   headingCopy: {flex: 1},
   eyebrow: {color: colors.text, fontFamily: serif, fontSize: 25, lineHeight: 32, fontWeight: '400'},
-  summary: {color: colors.secondary, fontSize: 13, lineHeight: 19, marginTop: 5},
+  summary: {color: colors.secondary, fontSize: editorialType.control, lineHeight: 19, marginTop: 5},
   headingMeta: {alignItems: 'flex-end', gap: 7},
-  status: {color: colors.accent, fontSize: 11, fontWeight: '700'},
-  statusPartial: {color: colors.amber},
+  status: {color: colors.accent, fontSize: editorialType.control, fontWeight: '700'},
+  statusPartial: {color: colors.accent},
   chevron: {color: colors.accent, fontFamily: serif, fontSize: 23, lineHeight: 24},
   body: {paddingHorizontal: 14, paddingBottom: 16, gap: 10},
   recipeGaps: {borderTopWidth: 1, borderTopColor: colors.border, paddingHorizontal: 4, paddingTop: 14, paddingBottom: 4},
@@ -132,15 +132,15 @@ const styles = StyleSheet.create({
   cardHeading: {minHeight: 58, paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12},
   cardHeadingCopy: {flex: 1},
   cardTitle: {color: colors.text, fontFamily: serif, fontSize: 22, lineHeight: 28},
-  cardRole: {color: colors.muted, fontSize: 11, marginTop: 3},
+  cardRole: {color: colors.muted, fontSize: editorialType.control, marginTop: 3},
   cardBody: {borderTopWidth: 1, borderTopColor: colors.border, padding: 14, gap: 15},
   detail: {gap: 5},
-  label: {color: colors.accent, fontSize: 11, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase'},
+  label: {color: colors.accent, fontSize: editorialType.dataLabel, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase'},
   value: {color: colors.secondary, fontSize: 13, lineHeight: 20},
   sources: {gap: 3},
-  sourceLink: {minHeight: 34, justifyContent: 'center', alignSelf: 'flex-start'},
-  sourceText: {color: colors.accent, fontSize: 13, lineHeight: 19},
-  sourceNote: {color: colors.muted, fontSize: 11, lineHeight: 17, paddingHorizontal: 4, paddingTop: 4},
+  sourceLink: {minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start'},
+  sourceText: {color: colors.accent, fontSize: editorialType.control, lineHeight: 19},
+  sourceNote: {color: colors.muted, fontSize: editorialType.caption, lineHeight: 17, paddingHorizontal: 4, paddingTop: 4},
   pressed: {opacity: 0.7},
 });
 

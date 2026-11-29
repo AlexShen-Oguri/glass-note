@@ -4,7 +4,7 @@ import {StyleSheet, Text, View} from 'react-native';
 import type {Locale} from '../../../domain/contracts';
 import type {DisclosureWorkReview} from '../../../content/source-disclosure';
 import {disclosureDimensionText, disclosureEditorialText, disclosureNoteText, disclosureStatusText, sourceDisclosureText} from '../../../i18n/source-disclosure';
-import {colors, radii} from '../../../theme/tokens';
+import {colors, editorialType, radii} from '../../../theme/tokens';
 import {Fold, ws} from '../ui';
 
 export default function ResearchAudit({locale, review}: {locale: Locale; review: DisclosureWorkReview}) {
@@ -33,20 +33,14 @@ export default function ResearchAudit({locale, review}: {locale: Locale; review:
 }
 
 const styles = StyleSheet.create({
-  boundary: {color: colors.text, fontSize: 13, lineHeight: 21, padding: 12, borderRadius: radii.small, backgroundColor: colors.accentDark},
-  translation: {color: colors.muted, fontSize: 12, lineHeight: 19},
+  boundary: {color: colors.text, fontSize: 13, lineHeight: 21, padding: 12, borderRadius: radii.small, backgroundColor: colors.accentSoft},
+  translation: {color: colors.muted, fontSize: editorialType.metadata, lineHeight: 19},
   section: {gap: 9},
   dimension: {gap: 4, paddingVertical: 9, borderTopWidth: 1, borderTopColor: colors.border},
   dimensionTop: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8},
-  dimensionName: {color: colors.text, fontSize: 13, lineHeight: 19, fontWeight: '700'},
-  status: {color: colors.muted, fontSize: 11, lineHeight: 17, fontWeight: '800', textTransform: 'uppercase'},
+  dimensionName: {color: colors.text, fontSize: editorialType.dataLabel, lineHeight: 20, fontWeight: '600'},
+  status: {color: colors.muted, fontSize: editorialType.dataLabel, lineHeight: 20, fontWeight: '600'},
   published: {color: colors.accent},
-  partial: {color: colors.amber},
-  source: {gap: 4, padding: 11, borderRadius: radii.small, borderWidth: 1, borderColor: colors.border},
-  sourceTitle: {color: colors.text, fontSize: 13, lineHeight: 19, fontWeight: '700'},
-  available: {color: colors.accent, fontSize: 12, lineHeight: 18},
-  unavailable: {color: colors.amber, fontSize: 12, lineHeight: 18},
-  sourceLink: {minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', paddingRight: 8},
-  sourceLinkText: {color: colors.accent, fontSize: 12, lineHeight: 18, fontWeight: '700'},
-  editorial: {gap: 7, padding: 12, borderRadius: radii.small, backgroundColor: colors.raised},
+  partial: {color: colors.accent},
+  editorial: {gap: 7, padding: 12, borderRadius: radii.small, borderTopWidth: 1, borderColor: colors.border, paddingHorizontal: 0},
 });

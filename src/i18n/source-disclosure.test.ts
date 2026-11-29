@@ -18,6 +18,10 @@ test('source disclosure UI copy covers all eight locales and review codes', () =
     for (const value of DISCLOSURE_STATUSES) assert.ok(disclosureStatusText(locale, value).trim(), `${locale}.status.${value}`);
     for (const value of DISCLOSURE_NOTES) assert.ok(disclosureNoteText(locale, value).trim(), `${locale}.note.${value}`);
     for (const value of DISCLOSURE_EDITORIAL_NOTES) assert.ok(disclosureEditorialText(locale, value).trim(), `${locale}.editorial.${value}`);
+    if (locale !== 'en') {
+      assert.doesNotMatch(disclosureDimensionText(locale, 'finished-abv'), /ABV/i, locale);
+      assert.doesNotMatch(disclosureNoteText(locale, 'abv-not-calculable'), /ABV/i, locale);
+    }
   }
 });
 

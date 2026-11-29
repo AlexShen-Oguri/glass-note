@@ -1,15 +1,16 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {linkedBottleDisplay} from '../../../content/localization/display';
 import {BottleOriginalName} from '../../names/OriginalName';
-import {ScrollView,StyleSheet,Text,useWindowDimensions,View} from 'react-native';
+import {StyleSheet,Text,View} from 'react-native';
 import type {Locale,UnitPreference} from '../../../domain/contracts';
 import {compareLabBatches,toggleBatchComparisonSelection,type BatchComparisonField} from '../../../domain/lab/batchComparison';
 import type {LabBatch,LabIngredient,LabObservation} from '../../../domain/lab/types';
 import {displayLabAmount} from '../../../domain/lab/measure';
 import {labResultsText} from '../../../i18n/lab-results';
 import {labText,type LabKey} from '../../../i18n/lab';
-import {colors,radii} from '../../../theme/tokens';
+import {colors} from '../../../theme/tokens';
 import {Action,Field,Fold,Panel,ws} from '../ui';
+import {ComparisonCell, ComparisonRow, ComparisonTable, comparisonType as tableText} from '../ComparisonTable';
 
 type CreateResult={versionId:string;saved:boolean};
 
@@ -23,7 +24,6 @@ export function BatchComparison({batches,locale,unit,onCreateVersion,onRetrySave
   onRecordExperiment:()=>void;
 }){
   const r=(key:Parameters<typeof labResultsText>[1],values:Record<string,string|number>={})=>labResultsText(locale,key,values);
-  const l=(key:LabKey)=>labText(locale,key);
   const [selected,setSelected]=useState<string[]>([]);
   const [startBatchId,setStartBatchId]=useState('');
   const [versionName,setVersionName]=useState('');
@@ -119,40 +119,28 @@ function BatchComparisonTable({comparison,locale,unit,startBatchId,chooseDisable
   chooseDisabled:boolean;
   onChooseStart:(batch:LabBatch)=>void;
 }){
-  const {width,fontScale}=useWindowDimensions();
-  const compact=width<760||fontScale>1.25;
-  const columnWidth=compact?148:220;
   const r=(key:Parameters<typeof labResultsText>[1],values:Record<string,string|number>={})=>labResultsText(locale,key,values);
   const l=(key:LabKey)=>labText(locale,key);
-  return <View style={styles.tableRoot}>
-    {compact&&<Text style={styles.scrollHint}>↔ {r('scrollHint')}</Text>}
-    <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={compact} style={styles.scroller} contentContainerStyle={styles.table} accessibilityLabel={r('comparison')}>
-      <View style={styles.tableInner}>
-        <View style={styles.columns}>{comparison.batches.map(batch=><View key={batch.id} style={[styles.headerCell,{width:columnWidth}]}>
-          <Text style={styles.batchName}>{batch.name||batch.versionSnapshot.name}</Text>
-          <Text style={ws.muted}>{r('recipeSnapshot')}: {batch.versionSnapshot.name}</Text>
-          <Action label={r('useAsStart')} selected={startBatchId===batch.id} disabled={chooseDisabled} onPress={()=>onChooseStart(batch)}/>
-        </View>)}</View>
-        {comparison.ingredientRows.map(row=><ComparisonRow key={`ingredient-${row.index}`} label={r('ingredient',{number:row.index+1})}>
-          {row.cells.map((ingredient,index)=><View key={comparison.batches[index]!.id} style={[styles.valueCell,{width:columnWidth}]}><IngredientRead ingredient={ingredient} unit={unit} locale={locale} empty={r('notRecorded')}/></View>)}
-        </ComparisonRow>)}
-        {comparison.fields.map(row=><ComparisonRow key={row.field} label={fieldLabel(row.field,l)}>
-          {row.cells.map((value,index)=><View key={comparison.batches[index]!.id} style={[styles.valueCell,{width:columnWidth}]}><Text style={styles.value}>{value||r('notRecorded')}</Text></View>)}
-        </ComparisonRow>)}
-      </View>
-    </ScrollView>
-  </View>;
-}
-
-function ComparisonRow({label,children}:{label:string;children:React.ReactNode}){
-  return <View style={styles.dataRow}><Text style={styles.rowLabel}>{label}</Text><View style={styles.columns}>{children}</View></View>;
+  return <ComparisonTable label={r('comparison')} scrollHint={r('scrollHint')} columns={comparison.batches.length}>
+    <ComparisonRow>{comparison.batches.map(batch=><ComparisonCell key={batch.id} header>
+      <Text style={tableText.title}>{batch.name||batch.versionSnapshot.name}</Text>
+      <Text style={tableText.label}>{r('recipeSnapshot')}: {batch.versionSnapshot.name}</Text>
+      <View style={{marginTop:'auto'}}><Action label={r('useAsStart')} selected={startBatchId===batch.id} disabled={chooseDisabled} onPress={()=>onChooseStart(batch)}/></View>
+    </ComparisonCell>)}</ComparisonRow>
+    {comparison.ingredientRows.map(row=><ComparisonRow key={`ingredient-${row.index}`} label={r('ingredient',{number:row.index+1})}>
+      {row.cells.map((ingredient,index)=><ComparisonCell key={comparison.batches[index]!.id}><IngredientRead ingredient={ingredient} unit={unit} locale={locale} empty={r('notRecorded')}/></ComparisonCell>)}
+    </ComparisonRow>)}
+    {comparison.fields.map(row=><ComparisonRow key={row.field} label={fieldLabel(row.field,l)}>
+      {row.cells.map((value,index)=><ComparisonCell key={comparison.batches[index]!.id}><Text style={tableText.value}>{value||r('notRecorded')}</Text></ComparisonCell>)}
+    </ComparisonRow>)}
+  </ComparisonTable>;
 }
 
 function IngredientRead({ingredient,unit,locale,empty}:{ingredient:LabIngredient|null;unit:UnitPreference;locale:Locale;empty:string}){
-  if(!ingredient)return <Text style={styles.missing}>{empty}</Text>;
+  if(!ingredient)return <Text style={tableText.label}>{empty}</Text>;
   const amount=displayLabAmount(ingredient.amount,ingredient.unit,unit);
   const {name,bottle}=linkedBottleDisplay(ingredient,locale);
-  return <View style={styles.valueGroup}><Text style={styles.ingredientName}>{name||empty}</Text>{bottle ? <BottleOriginalName bottle={bottle} locale={locale} /> : null}<Text style={styles.amount}>{[amount.amount,amount.unit].filter(Boolean).join(' ')||empty}</Text></View>;
+  return <View style={{gap:4}}><Text style={tableText.value}>{name||empty}</Text>{bottle ? <BottleOriginalName bottle={bottle} locale={locale} /> : null}<Text style={tableText.number}>{[amount.amount,amount.unit].filter(Boolean).join(' ')||empty}</Text></View>;
 }
 
 function ObservationRead({observation,index,locale}:{observation:LabObservation;index:number;locale:Locale}){
@@ -170,21 +158,5 @@ function fieldLabel(field:BatchComparisonField,l:(key:LabKey)=>string):string {
 const styles=StyleSheet.create({
   root:{gap:16},
   boundary:{fontSize:13,lineHeight:21,color:colors.secondary},
-  tableRoot:{gap:9,maxWidth:'100%'},
-  scrollHint:{fontSize:11,lineHeight:17,fontWeight:'600',color:colors.accent},
-  scroller:{width:'100%',maxWidth:'100%'},
-  table:{paddingBottom:4},
-  tableInner:{gap:0,borderWidth:1,borderColor:colors.border,borderRadius:radii.small,overflow:'hidden',backgroundColor:'rgba(16,23,20,0.72)'},
-  columns:{flexDirection:'row',alignItems:'stretch'},
-  headerCell:{gap:7,padding:11,borderRightWidth:1,borderRightColor:colors.border,backgroundColor:colors.raised},
-  batchName:{fontSize:14,lineHeight:21,fontWeight:'700',color:colors.text},
-  dataRow:{gap:7,paddingVertical:10,borderTopWidth:1,borderTopColor:colors.border},
-  rowLabel:{paddingHorizontal:10,fontSize:10,lineHeight:15,fontWeight:'700',letterSpacing:0.4,textTransform:'uppercase',color:colors.muted},
-  valueCell:{minHeight:54,paddingHorizontal:10,borderRightWidth:1,borderRightColor:colors.border},
-  value:{fontSize:12,lineHeight:19,color:colors.secondary},
-  valueGroup:{gap:4},
-  ingredientName:{fontSize:12,lineHeight:18,fontWeight:'600',color:colors.text},
-  amount:{fontSize:12,lineHeight:18,fontWeight:'700',color:colors.secondary},
-  missing:{fontSize:11,lineHeight:17,fontStyle:'italic',color:colors.muted},
   observation:{gap:4,paddingVertical:8,borderTopWidth:1,borderTopColor:colors.border},
 });

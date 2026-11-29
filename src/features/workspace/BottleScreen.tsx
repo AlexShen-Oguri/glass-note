@@ -1,5 +1,5 @@
 import React,{useState,useMemo} from 'react';
-import {Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
+import {Pressable,ScrollView,StyleSheet,Text,useWindowDimensions,View} from 'react-native';
 import {router,useLocalSearchParams} from 'expo-router';
 import {bottles} from '../../content/bottles';
 import {catalogue} from '../../content/catalogue';
@@ -19,8 +19,9 @@ import {comparisonEvidenceText} from '../../i18n/comparison-evidence';
 import {workText,type WorkspaceKey} from '../../i18n/workspace';
 import {t} from '../../i18n/ui';
 import {bottleFamilyName as familyName,bottleProfileLabel} from '../../i18n/bottle-categories';
-import {colors,radii} from '../../theme/tokens';
-import {Heading} from '../navigation/Heading';
+import {colors,editorialType,radii} from '../../theme/tokens';
+import {Chip} from './controls';
+import {Statistic} from './editorial';
 import {Action,Field,Panel,Workspace,ws} from './ui';
 import {BottlePhoto,BottlePhotoSource} from './BottlePhoto';
 import {BottleComparisonLab} from './comparison/BottleComparisonLab';
@@ -53,16 +54,21 @@ export default function BottleScreen() {
   const removeFromFocusedComparison=(id:string)=>{if(comparisonLocked)return;toggleCompare(id);if(selected.length<=2)setView('select');};
   const openGinExample=()=>{if(comparisonLocked)return;setCompare(ginComparisonExample.bottles.map(record=>record.bottleId));setView('compare');};
   const trial=(b:Bottle)=>{try{const id=lab.createProject({name:bottleDisplayName(b),goal:w('trialGoal')});const p=lab.getSnapshot().projects.find(p=>p.id===id)!;lab.updateVersion(id,p.versions[0]!.id,{ingredients:[{id:`bottle-${b.id}`,name:catalogue.ingredients.find(i=>i.id===b.ingredientIds[0])?.name[locale]??b.name,amount:'',unit:'ml',ingredientId:b.ingredientIds[0],bottleId:b.id,bottleName:bottleDisplayName(b)}],notes:''});router.push({pathname:'/lab' as never,params:{project:id}});}catch{setError(labText(locale,'failed'));}};
-  return <Workspace section="bottles" showUnits={view==='compare'}>
-    <View style={styles.intro}><Heading level={1} style={ws.title}>{view==='compare'?w('compare'):labText(locale,'bottles')}</Heading><Text style={ws.muted}>{catalogue.brands.length} {t(locale,'brand')} · {bottles.length} {w('products')}</Text></View>
+  return <Workspace section="bottles" latinTitle={view==='compare'?'Bottle Comparison':'Bottle Library'}
+    title={view==='compare'?w('compare'):labText(locale,'bottles')} subtitle={view==='compare'?w('compareHint'):w('bottleIntro')}>
+    {lab.error&&!lab.hydrated&&<Panel><Text accessibilityRole="alert" style={ws.error}>{labText(locale,'storageError')}</Text><Action label={labText(locale,'retry')} onPress={()=>void lab.load()}/></Panel>}
     {view!=='compare'&&<>
+    <View style={ws.summary}>
+      <Statistic value={bottles.length} label={w('products')} valueStyle={ws.statisticValue}/>
+      <Statistic value={catalogue.brands.length} label={t(locale,'brand')} valueStyle={ws.statisticValue}/>
+    </View>
     <Field label={w('search')} placeholder={p('searchPlaceholder')} value={search} onChange={value=>{setSearch(value);setLimit(24);}}/>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0}} contentContainerStyle={{gap:8,paddingBottom:8}}><Action label={w('all')} selected={family==='all'&&!mine} onPress={()=>{setFamily('all');setMine(false);setLimit(24);}}/>{families.map(f=><Action key={f} label={familyName(f,locale)} selected={family===f} onPress={()=>{setFamily(family===f?'all':f);setLimit(24);}}/>)}</ScrollView>
-    <View style={ws.row}><Action label={w('owned')+` · ${owned.ids.length}`} selected={mine} onPress={()=>{setMine(!mine);setLimit(24);}}/>{ingredient&&<Action label={ingredient.name[locale]+' ×'} selected onPress={()=>router.replace('/bottles' as never)}/>}{conceptId&&<Action label={materialDisplayName(conceptId,locale)+' ×'} selected onPress={()=>router.replace('/bottles' as never)}/>} {brand&&<Action label={brand.name+' ×'} selected onPress={()=>router.replace({pathname:'/bottles' as never,params:conceptId?{concept:conceptId}:{}})}/>}<Action label={w('compare')+(selected.length?` · ${selected.length}`:'')} selected={view==='select'} onPress={()=>setView('select')}/><Text style={ws.muted}>{visible.length}</Text></View>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0}} contentContainerStyle={{gap:8,paddingBottom:8}}><Chip label={w('all')} selected={family==='all'&&!mine} onPress={()=>{setFamily('all');setMine(false);setLimit(24);}}/>{families.map(f=><Chip key={f} label={familyName(f,locale)} selected={family===f} onPress={()=>{setFamily(family===f?'all':f);setLimit(24);}}/>)}</ScrollView>
+    <View style={ws.row}><Action label={w('owned')+` · ${owned.ids.length}`} selected={mine} onPress={()=>{setMine(!mine);setLimit(24);}}/>{ingredient&&<Action label={ingredient.name[locale]+' ×'} selected onPress={()=>router.replace('/bottles' as never)}/>}{conceptId&&<Action label={materialDisplayName(conceptId,locale)+' ×'} selected onPress={()=>router.replace('/bottles' as never)}/>} {brand&&<Action label={brand.name+' ×'} selected onPress={()=>router.replace({pathname:'/bottles' as never,params:conceptId?{concept:conceptId}:{}})}/>}<Action label={w('compare')+(selected.length?` · ${selected.length}`:'')} selected={view==='select'} onPress={()=>setView('select')}/><Text accessibilityLiveRegion="polite" style={ws.label}>{visible.length} {w('products')}</Text></View>
     {!!owned.error&&<Panel><Text accessibilityRole="alert" style={ws.error}>{labText(locale,'storageError')}</Text><Action label={labText(locale,owned.hydrated?'retrySave':'retry')} onPress={()=>void(owned.hydrated?owned.retrySave():owned.load())}/></Panel>}
     {!!error&&<Text accessibilityRole="alert" style={ws.error}>{error}</Text>}
     {view==='select'&&<SelectionTray selected={selected} locale={locale} comparisonLocked={comparisonLocked} onClear={clearComparison} onCancel={cancelComparison} onOpen={()=>setView('compare')} onPilot={openGinExample}/>}
-    {!visible.length&&<Text style={ws.body}>{w('empty')}</Text>}
+    {!visible.length&&<Panel><Text style={ws.body}>{w('empty')}</Text></Panel>}
     <View style={ws.twoCol}>{visible.slice(0,limit).map(b=><BottleCard key={b.id} bottle={b} locale={locale} compareMode={view==='select'} compared={compare.includes(b.id)} compareDisabled={comparisonLocked||!compare.includes(b.id)&&(compare.length===3||selected.length>0&&selected[0]!.family!==b.family)} detailsOpen={openBottle===b.id} owned={owned.ids.includes(b.id)} ownershipHydrated={owned.hydrated} labHydrated={lab.hydrated} onToggleDetails={()=>setOpenBottle(openBottle===b.id?'':b.id)} onToggleCompare={()=>toggleCompare(b.id)} onToggleOwned={()=>owned.toggle(b.id)} onTrial={()=>trial(b)}/>)}</View>
     {visible.length>limit&&<Action label={w('more')} onPress={()=>setLimit(limit+24)}/>}<Text style={ws.muted}>{w('local')}</Text>
     </>}
@@ -87,7 +93,9 @@ function SelectionTray({selected,locale,comparisonLocked,onClear,onCancel,onOpen
 
 function FocusedComparison({selected,locale,unit,comparisonLocked,onBack,onClose,onClear,onRemove}:{selected:Bottle[];locale:Locale;unit:Parameters<typeof BottleComparisonLab>[0]['unit'];comparisonLocked:boolean;onBack:()=>void;onClose:()=>void;onClear:()=>void;onRemove:(id:string)=>void}){
   const p=(key:Parameters<typeof bottleControlsText>[1])=>bottleControlsText(locale,key);
-  return <View style={styles.focused}><View style={ws.row}><Action label={p('backToSelection')} disabled={comparisonLocked} onPress={onBack}/><Action quiet label={p('closeComparison')} disabled={comparisonLocked} onPress={onClose}/><Action quiet label={p('clearSelection')} disabled={comparisonLocked} onPress={onClear}/></View>
+  const stack=useWindowDimensions().width<540;
+  const actionStyle=stack?styles.stackedAction:styles.equalAction;
+  return <View style={styles.focused}><View style={[ws.actionGroup,stack&&styles.stacked]}><Action style={actionStyle} label={p('backToSelection')} disabled={comparisonLocked} onPress={onBack}/><Action style={actionStyle} label={p('closeComparison')} disabled={comparisonLocked} onPress={onClose}/><Action style={actionStyle} label={p('clearSelection')} disabled={comparisonLocked} onPress={onClear}/></View>
     <BottleComparisonTable selected={selected} locale={locale} disabled={comparisonLocked} onRemove={onRemove}/>
     <BottleComparisonLab key={selected.map(b=>b.id).join('|')} selected={selected} locale={locale} unit={unit}/>
   </View>;
@@ -98,7 +106,7 @@ function BottleCard({bottle,locale,compareMode,compared,compareDisabled,detailsO
   const detailsLabel=p(detailsOpen?'closeDetails':'openDetails',{name});
   return <View style={ws.column}><Panel>
     <Pressable accessibilityRole="button" accessibilityLabel={detailsLabel} accessibilityState={{expanded:detailsOpen}} onPress={onToggleDetails} style={({pressed})=>[styles.cardLead,pressed&&styles.pressed]}>
-      <BottlePhoto bottle={bottle} locale={locale}/><View style={styles.cardTitle}><Text style={ws.kicker}>{bottle.brandName}</Text><Text style={ws.heading}>{name}</Text>{name!==original&&<Text style={styles.originalName}>{p('originalName')}: {original}</Text>}<Text style={ws.muted}>{familyName(bottle.family,locale)} · {bottle.abv===null?w('unknown'):`${bottle.abv}%`}</Text>{owned&&<Text style={styles.owned}>{w('owned')}</Text>}<Text style={styles.detailsCue}>{w('details')} {detailsOpen?'−':'＋'}</Text></View>
+      <BottlePhoto bottle={bottle} locale={locale}/><View style={styles.cardTitle}><Text style={styles.cardFact}>{bottle.brandName}</Text><Text style={ws.heading}>{name}</Text>{name!==original&&<Text style={styles.originalName}>{p('originalName')}: {original}</Text>}<Text style={styles.cardFact}>{familyName(bottle.family,locale)} · {bottle.abv===null?w('unknown'):`${bottle.abv}%`}</Text>{owned&&<Text style={styles.owned}>{w('owned')}</Text>}<Text style={styles.detailsCue}>{w('details')} {detailsOpen?'−':'＋'}</Text></View>
     </Pressable>
     <Text numberOfLines={3} style={ws.body}>{bottle.profile[locale]}</Text>
     {compareMode&&<Action label={compared?p('removeFromComparison'):p('addToComparison')} selected={compared} disabled={compareDisabled} onPress={onToggleCompare}/>}
@@ -109,16 +117,18 @@ function BottleCard({bottle,locale,compareMode,compared,compareDisabled,detailsO
 function BottleFacts({b,locale}:{b:Bottle;locale:Locale}){const w=(key:WorkspaceKey)=>workText(locale,key);return <View style={{gap:10}}><Text style={ws.label}>{bottleProfileLabel(b.profileBasis,locale)}</Text><Text style={ws.body}>{b.profile[locale]}</Text><Text style={ws.muted}>{w('abv')}: {b.abv===null?w('unknown'):`${b.abv}%`}</Text><Text style={ws.muted}>{w('market')}: {/unspecified|not specified/i.test(b.market)?w('marketUnspecified'):b.market}</Text><Text style={ws.muted}>{w('abvScope')}</Text></View>;}
 
 const styles=StyleSheet.create({
-  intro:{gap:4,paddingTop:4},
   selectedNames:{gap:3},
   focused:{gap:18},
+  stacked:{flexDirection:'column'},
+  stackedAction:{minHeight:44},
+  equalAction:{flex:1,minWidth:0},
   hiddenComparison:{display:'none'},
   cardLead:{minHeight:164,flexDirection:'row',alignItems:'flex-start',gap:12,borderRadius:radii.small},
   cardTitle:{flex:1,minWidth:0,gap:6},
-  originalName:{color:colors.muted,fontSize:11,lineHeight:16},
-  nameRecord:{gap:7},
-  detailsCue:{color:colors.accent,fontSize:12,lineHeight:18,fontWeight:'600',paddingTop:4},
-  owned:{color:colors.accent,fontSize:11,lineHeight:16,fontWeight:'700'},
+  cardFact:{color:colors.muted,fontSize:editorialType.control,lineHeight:21,fontVariant:['tabular-nums']},
+  originalName:{color:colors.muted,fontSize:editorialType.control,lineHeight:20},
+  detailsCue:{color:colors.accent,fontSize:editorialType.control,lineHeight:21,fontWeight:'600',paddingTop:4},
+  owned:{color:colors.accent,fontSize:editorialType.control,lineHeight:20,fontWeight:'700'},
   details:{gap:14,borderTopWidth:1,borderTopColor:colors.border,paddingTop:14},
   pressed:{opacity:0.72},
 });

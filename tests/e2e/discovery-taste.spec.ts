@@ -47,7 +47,7 @@ async function openLearnedDiscovery(page: Page) {
   await seedTaste(page, learnedEntries());
   await page.goto('/discover');
   await expect(shelf(page).getByRole('heading', {name: 'For you', exact: true})).toBeVisible();
-  await expect(shelfCards(page)).toHaveCount(6);
+  await expect(shelfCards(page)).toHaveCount(7);
 }
 
 function assertSourceLinks(hrefs: string[]) {
@@ -83,12 +83,12 @@ const daiquiriCard = (page: Page) => shelf(page).getByTestId(/^recommendation-(f
   has: page.locator('a[href*="/cocktails/daiquiri?"][href*="version=daiquiri-iba"]'),
 });
 
-test('saved taste feedback provides five familiar picks and one exploration with real source versions', async ({page}) => {
+test('saved taste feedback provides six familiar picks and one exploration with real source versions', async ({page}) => {
   await openLearnedDiscovery(page);
-  await expect(shelf(page).getByTestId('recommendation-familiar')).toHaveCount(5);
+  await expect(shelf(page).getByTestId('recommendation-familiar')).toHaveCount(6);
   await expect(shelf(page).getByTestId('recommendation-explore')).toHaveCount(1);
   assertSourceLinks(await shelfHrefs(page));
-  await expect(shelf(page).getByRole('button', {name: 'Why this pick', exact: true})).toHaveCount(6);
+  await expect(shelf(page).getByRole('button', {name: 'Why this pick', exact: true})).toHaveCount(7);
   for (const why of await shelf(page).getByRole('button', {name: 'Why this pick', exact: true}).all()) {
     await expect(why).toHaveAttribute('aria-expanded', 'false');
   }
@@ -129,11 +129,11 @@ test('keyboard evidence, reload and recipe return preserve the recommendation ba
   await expect(page).toHaveURL(new RegExp(`/taste\\?entry=${evidenceId}$`));
   await expect(page.getByRole('heading', {name: /: tasting notes$/})).toBeVisible();
   await page.goBack();
-  await expect(shelfCards(page)).toHaveCount(6);
+  await expect(shelfCards(page)).toHaveCount(7);
   expect(await shelfHrefs(page)).toEqual(original);
 
   await page.reload();
-  await expect(shelfCards(page)).toHaveCount(6);
+  await expect(shelfCards(page)).toHaveCount(7);
   expect(await shelfHrefs(page)).toEqual(original);
   await expect(catalogueCards(page)).toHaveCount(24);
   await page.getByRole('button', {name: 'Load more', exact: true}).click();
@@ -166,7 +166,7 @@ test('Explore another changes only the exploration and preserves that choice on 
   const refreshed = await shelfHrefs(page);
   assertSourceLinks(refreshed);
   await page.reload();
-  await expect(shelfCards(page)).toHaveCount(6);
+  await expect(shelfCards(page)).toHaveCount(7);
   expect(await shelfHrefs(page)).toEqual(refreshed);
   await expect(catalogueCards(page)).toHaveCount(24);
 });
@@ -174,7 +174,7 @@ test('Explore another changes only the exploration and preserves that choice on 
 test('a new profile offers diverse discovery without claiming learned preferences', async ({page}) => {
   await page.goto('/discover');
   await expect(shelf(page).getByRole('heading', {name: 'A place to start', exact: true})).toBeVisible();
-  await expect(shelfCards(page)).toHaveCount(6);
+  await expect(shelfCards(page)).toHaveCount(7);
   const versions = assertSourceLinks(await shelfHrefs(page));
   expect(new Set(versions.flatMap(version => version.flavours)).size).toBeGreaterThan(1);
   await expect(shelf(page).getByRole('heading', {name: 'For you', exact: true})).toHaveCount(0);
@@ -182,6 +182,25 @@ test('a new profile offers diverse discovery without claiming learned preference
   await expect(shelf(page).getByTestId('recommendation-explore')).toHaveCount(0);
   await expect(shelf(page).getByRole('link', {name: 'View saved feedback', exact: true})).toHaveCount(0);
   await expect(catalogueCards(page)).toHaveCount(24);
+});
+
+test('the cold shelf can rotate seven source-linked picks without changing catalogue order', async ({page}) => {
+  await page.goto('/discover');
+  await expect(shelfCards(page)).toHaveCount(7);
+  const previous = await shelfHrefs(page);
+  const catalogueBefore = await catalogueCards(page).evaluateAll(links => links.map(link => link.getAttribute('href')));
+  const rotate = shelf(page).getByRole('button', {name:'Show another set', exact:true});
+  await rotate.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => shelfHrefs(page)).not.toEqual(previous);
+  await expect(rotate).toBeFocused();
+  await expect(shelfCards(page)).toHaveCount(7);
+  const refreshed = await shelfHrefs(page);
+  assertSourceLinks(refreshed);
+  await page.reload();
+  await expect(shelfCards(page)).toHaveCount(7);
+  expect(await shelfHrefs(page)).toEqual(refreshed);
+  expect(await catalogueCards(page).evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual(catalogueBefore);
 });
 
 test('a failed taste save keeps the saved recommendation model during an in-app return', async ({page}) => {
@@ -216,7 +235,7 @@ test('a failed taste save keeps the saved recommendation model during an in-app 
   await expect(page.getByRole('alert')).toContainText('could not be saved on this device');
   expect(await page.evaluate(key => localStorage.getItem(key), tasteKey)).toBe(stored);
   await page.getByRole('button', {name: '← Back', exact: true}).click();
-  await expect(shelfCards(page)).toHaveCount(6);
+  await expect(shelfCards(page)).toHaveCount(7);
   expect(await shelfHrefs(page)).toEqual(before);
   const returnedWhy = first.getByRole('button', {name: 'Why this pick', exact: true});
   if (await returnedWhy.getAttribute('aria-expanded') === 'false') await returnedWhy.click();
@@ -251,7 +270,7 @@ test('a taste read failure leaves the original catalogue available and retry res
   await page.evaluate(() => sessionStorage.setItem('discovery-allow-taste-read', 'yes'));
   await shelf(page).getByRole('button', {name: 'Retry', exact: true}).click();
   await expect(shelf(page).getByRole('heading', {name: 'For you', exact: true})).toBeVisible();
-  await expect(shelfCards(page)).toHaveCount(6);
+  await expect(shelfCards(page)).toHaveCount(7);
   await expect(shelf(page).getByRole('alert')).toHaveCount(0);
   await expect(catalogueCards(page)).toHaveCount(48);
 });
@@ -263,7 +282,7 @@ test('an explicit ingredient exclusion constrains every recommended version and 
   await page.getByRole('textbox', {name: 'Search ingredients', exact: true}).fill('Gin');
   await page.getByRole('button', {name: 'Leave out Gin', exact: true}).click();
   await page.getByRole('button', {name: /^Find my glass/}).click();
-  await expect(shelfCards(page)).toHaveCount(6);
+  await expect(shelfCards(page)).toHaveCount(7);
   const versions = assertSourceLinks(await shelfHrefs(page));
   for (const version of versions) expect(version.ingredients.map(ingredient => ingredient.ingredientId)).not.toContain('gin');
   await expect(catalogueCards(page)).toHaveCount(6);
@@ -274,33 +293,40 @@ test('an explicit ingredient exclusion constrains every recommended version and 
   await expect(catalogueCards(page).first()).toHaveAttribute('href', /version=whiskey-highball-batch-f/);
 });
 
-test('an exact dislike stays honest when a liked recipe supplies overlapping combinations', async ({page}) => {
-  await seedTaste(page, [
-    feedback('daiquiri-iba', 'discovery-daiquiri', {sentiment: 'dislike'}),
-    feedback('mojito-iba', 'discovery-mojito', {sentiment: 'like'}),
-  ]);
-  await page.goto('/discover');
-  await expect(shelf(page).getByRole('heading', {name: 'For you', exact: true})).toBeVisible();
-  await filterSharedRumIngredients(page);
-  const daiquiri = daiquiriCard(page);
-  await expect(daiquiri).toHaveCount(1);
-  await daiquiri.getByRole('button', {name: 'Why this pick', exact: true}).click();
-  await expect(daiquiri.getByTestId('recommendation-explanation')).toHaveText('You disliked this exact source version.');
-  await expect(daiquiri.getByRole('link', {name: 'View saved feedback', exact: true})).toHaveAttribute('href', '/taste?entry=discovery-daiquiri');
-});
+for (const {name, date} of [
+  {name: 'ordinary edition', date: new Date(2026, 10, 24, 12)},
+  {name: 'Daiquiri cover edition', date: new Date(2026, 11, 10, 12)},
+]) {
+  test(`an exact dislike stays honest when a liked recipe supplies overlapping combinations on the ${name}`, async ({page}) => {
+    await page.clock.setFixedTime(date);
+    await seedTaste(page, [
+      feedback('daiquiri-iba', 'discovery-daiquiri', {sentiment: 'dislike'}),
+      feedback('mojito-iba', 'discovery-mojito', {sentiment: 'like'}),
+    ]);
+    await page.goto('/discover');
+    await expect(shelf(page).getByRole('heading', {name: 'For you', exact: true})).toBeVisible();
+    await filterSharedRumIngredients(page);
+    const daiquiri = daiquiriCard(page);
+    await expect(daiquiri).toHaveCount(1);
+    await daiquiri.getByRole('button', {name: 'Why this pick', exact: true}).click();
+    await expect(daiquiri.getByTestId('recommendation-explanation')).toHaveText('You disliked this exact source version.');
+    await expect(daiquiri.getByRole('link', {name: 'View saved feedback', exact: true})).toHaveAttribute('href', '/taste?entry=discovery-daiquiri');
+  });
 
-test('a neutral recipe links a learned combination explanation to supporting positive feedback', async ({page}) => {
-  await seedTaste(page, [
-    feedback('daiquiri-iba', 'discovery-neutral-daiquiri'),
-    feedback('mojito-iba', 'discovery-positive-mojito', {sentiment: 'like'}),
-  ]);
-  await page.goto('/discover');
-  await expect(shelf(page).getByRole('heading', {name: 'For you', exact: true})).toBeVisible();
-  await filterSharedRumIngredients(page);
-  const daiquiri = daiquiriCard(page);
-  await expect(daiquiri).toHaveCount(1);
-  await daiquiri.getByRole('button', {name: 'Why this pick', exact: true}).click();
-  await expect(daiquiri.getByTestId('recommendation-explanation')).toHaveText('Similar to recipe combinations you rated positively.');
-  await expect(daiquiri.getByRole('link', {name: 'View saved feedback', exact: true})).toHaveCount(1);
-  await expect(daiquiri.getByRole('link', {name: 'View saved feedback', exact: true})).toHaveAttribute('href', '/taste?entry=discovery-positive-mojito');
-});
+  test(`a neutral recipe links a learned combination explanation to supporting positive feedback on the ${name}`, async ({page}) => {
+    await page.clock.setFixedTime(date);
+    await seedTaste(page, [
+      feedback('daiquiri-iba', 'discovery-neutral-daiquiri'),
+      feedback('mojito-iba', 'discovery-positive-mojito', {sentiment: 'like'}),
+    ]);
+    await page.goto('/discover');
+    await expect(shelf(page).getByRole('heading', {name: 'For you', exact: true})).toBeVisible();
+    await filterSharedRumIngredients(page);
+    const daiquiri = daiquiriCard(page);
+    await expect(daiquiri).toHaveCount(1);
+    await daiquiri.getByRole('button', {name: 'Why this pick', exact: true}).click();
+    await expect(daiquiri.getByTestId('recommendation-explanation')).toHaveText('Similar to recipe combinations you rated positively.');
+    await expect(daiquiri.getByRole('link', {name: 'View saved feedback', exact: true})).toHaveCount(1);
+    await expect(daiquiri.getByRole('link', {name: 'View saved feedback', exact: true})).toHaveAttribute('href', '/taste?entry=discovery-positive-mojito');
+  });
+}

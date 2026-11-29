@@ -4,16 +4,23 @@ The website is a static export. It needs no database, application API, account s
 
 ## Build an upload bundle
 
-Use Node.js 24 and a `tar` executable (included with current Windows and commonly available on macOS/Linux):
+Run validation from the repository root. Use Node.js 24 and a `tar` executable, which is included with current Windows and commonly available on macOS and Linux.
 
 ```sh
 npm ci
 npm run browser:install
 npm run validate
-npm run release:web
 ```
 
-The command creates a new directory and `.tar.gz` archive under `release/`. The bundle contains `site/`, file hashes, this guide and a Caddy configuration example. It never publishes or changes DNS. Existing bundles are preserved. A source revision and dirty-worktree indicator identify the build inputs; these do not certify security or content rights.
+After validation passes, run the packager from the same checkout. Keep the source and the tested `dist/` intact.
+
+```sh
+node scripts/package-web.mjs
+```
+
+On macOS, prefix the command with `COPYFILE_DISABLE=1` to omit macOS filesystem metadata from the archive.
+
+The packager copies the validated export into `site/` and creates a new directory and `.tar.gz` archive under `release/`. The bundle includes file hashes, this guide and a Caddy configuration example. It never publishes or changes DNS. Existing bundles are preserved. A source revision and dirty-worktree indicator record the checkout used to package the bundle.
 
 Upload only the contents of `site/` as the web root. Never expose the repository, `.git`, `.env`, research, backups, logs or local caches through a web server.
 

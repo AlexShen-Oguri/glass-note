@@ -6,7 +6,7 @@ import type {Ingredient, Locale, SearchQuery} from '../../domain/contracts';
 import {ingredientEntries, type IngredientEntry} from '../../domain/ingredients';
 import {scoreTextSearch} from '../../domain/search';
 import {findText} from '../../i18n/find';
-import {colors, radii} from '../../theme/tokens';
+import {colors, editorialType, radii} from '../../theme/tokens';
 import {serif} from './components';
 import {IngredientPicture} from '../ingredients/IngredientPicture';
 
@@ -44,7 +44,7 @@ function SelectedIngredients({locale, ids, title, onRemove}: {locale: Locale; id
           return (
             <Pressable key={id} accessibilityRole="button" accessibilityLabel={findText(locale, 'remove', {name})}
               onPress={() => onRemove(id)} style={({pressed}) => [styles.selectedChip, pressed && styles.pressed]}>
-              <Text numberOfLines={1} style={styles.selectedChipText}>{name}</Text>
+              <Text style={styles.selectedChipText}>{name}</Text>
               <Text aria-hidden style={styles.removeGlyph}>×</Text>
             </Pressable>
           );
@@ -71,11 +71,11 @@ function IngredientOption({entry, locale, included, excluded, onChoose}: {entry:
       <View style={styles.ingredientTop}>
         <IngredientPicture ingredient={ingredient} size={40} />
         <View style={styles.ingredientCopy}>
-          <Text numberOfLines={2} style={styles.ingredientName}>{name}</Text>
-          {locale !== 'en' && ingredient.name.en && ingredient.name.en !== name ? <Text numberOfLines={1} style={styles.ingredientEnglish}>{ingredient.name.en}</Text> : null}
+          <Text style={styles.ingredientName}>{name}</Text>
+          {locale !== 'en' && ingredient.name.en && ingredient.name.en !== name ? <Text style={styles.ingredientEnglish}>{ingredient.name.en}</Text> : null}
         </View>
       </View>
-      <View style={styles.ingredientActions}>
+      <View testID="ingredient-filter-actions" style={styles.ingredientActions}>
         <Pressable aria-pressed={included} accessibilityRole="button" accessibilityState={{selected: included}}
           accessibilityLabel={`${findText(locale, 'include')} ${name}`} onPress={() => onChoose(ingredient.id, 'include')}
           style={({pressed}) => [styles.ingredientAction, included && styles.ingredientActionIncluded, pressed && styles.pressed]}>
@@ -188,16 +188,16 @@ export default function IngredientFilters({locale, query, onChange}: {locale: Lo
 const styles = StyleSheet.create({
   scopeNote: {color: colors.secondary, fontSize: 14, lineHeight: 22, marginBottom: 12},
   selectedGroup: {gap: 8, marginBottom: 14},
-  selectedLabel: {color: colors.muted, fontSize: 12, lineHeight: 18, letterSpacing: 0.5},
+  selectedLabel: {color: colors.muted, fontSize: editorialType.dataLabel, lineHeight: 18, letterSpacing: 0.5},
   chips: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
-  selectedChip: {minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13, borderRadius: radii.small, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentDark},
-  selectedChipText: {maxWidth: 230, color: colors.text, fontSize: 13, fontWeight: '600'},
+  selectedChip: {minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentSoft},
+  selectedChipText: {minWidth: 0, flexShrink: 1, color: colors.text, fontSize: 15, fontWeight: '600'},
   removeGlyph: {color: colors.accent, fontSize: 18, lineHeight: 18},
   modeGroup: {gap: 10, marginTop: 4, marginBottom: 6},
   groupTitle: {color: colors.text, fontFamily: serif, fontSize: 21, lineHeight: 28, fontWeight: '400'},
-  modeChoice: {minHeight: 44, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: 13, borderRadius: radii.small, borderWidth: 1, borderColor: colors.border},
-  modeChoiceSelected: {borderColor: colors.accent, backgroundColor: colors.accentDark},
-  modeChoiceText: {color: colors.secondary, fontSize: 13, lineHeight: 18},
+  modeChoice: {minHeight: 44, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: 13, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border},
+  modeChoiceSelected: {borderColor: colors.accent, backgroundColor: colors.accentSoft},
+  modeChoiceText: {color: colors.secondary, fontSize: 15, lineHeight: 18},
   modeChoiceTextSelected: {color: colors.text, fontWeight: '700'},
   conflictNote: {color: colors.muted, fontSize: 12, lineHeight: 18, marginBottom: 16},
   fieldLabel: {color: colors.text, fontSize: 14, lineHeight: 20, marginBottom: 7},
@@ -211,15 +211,15 @@ const styles = StyleSheet.create({
   ingredientTop: {width: '100%', flexDirection: 'row', alignItems: 'center', gap: 8},
   ingredientCopy: {flex: 1, minWidth: 0},
   ingredientName: {color: colors.text, fontFamily: serif, fontSize: 20, lineHeight: 27},
-  ingredientEnglish: {color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 1},
+  ingredientEnglish: {color: colors.muted, fontSize: 13, lineHeight: 16, marginTop: 1},
   ingredientActions: {width: '100%', flexDirection: 'row', gap: 8, paddingLeft: 48},
-  ingredientAction: {flex: 1, minHeight: 44, minWidth: 0, paddingHorizontal: 9, alignItems: 'center', justifyContent: 'center', borderRadius: radii.small, borderWidth: 1, borderColor: colors.border},
+  ingredientAction: {flex: 1, minHeight: 44, minWidth: 0, paddingHorizontal: 9, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border},
   ingredientActionIncluded: {backgroundColor: colors.accent, borderColor: colors.accent},
   ingredientActionExcluded: {backgroundColor: colors.danger, borderColor: colors.danger},
-  ingredientActionText: {color: colors.secondary, fontSize: 12, lineHeight: 17, fontWeight: '700', textAlign: 'center'},
-  ingredientActionTextActive: {color: colors.background},
+  ingredientActionText: {color: colors.secondary, fontSize: 15, lineHeight: 17, fontWeight: '700', textAlign: 'center'},
+  ingredientActionTextActive: {color: colors.onAccent},
   emptyText: {color: colors.secondary, fontSize: 14, lineHeight: 21, paddingVertical: 16},
-  moreButton: {minHeight: 44, marginTop: 12, alignItems: 'center', justifyContent: 'center', borderRadius: radii.small, borderWidth: 1, borderColor: colors.border},
-  moreButtonText: {color: colors.accent, fontSize: 13, fontWeight: '700'},
+  moreButton: {minHeight: 44, marginTop: 12, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border},
+  moreButtonText: {color: colors.accent, fontSize: 15, fontWeight: '700'},
   pressed: {opacity: 0.7},
 });

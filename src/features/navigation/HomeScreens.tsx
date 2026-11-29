@@ -1,6 +1,6 @@
 import React from 'react';
 import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
-import {Link} from 'expo-router';
+import {Link,type Href} from 'expo-router';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {collectionCountState} from '../../domain/discovery/navigation-state';
 import {appNavigationText} from '../../i18n/app-navigation';
@@ -10,116 +10,126 @@ import {professionalText} from '../../i18n/professional';
 import {useApp} from '../../platform/AppProvider';
 import {useFavorites} from '../../platform/FavoritesProvider';
 import {useLab} from '../../platform/LabProvider';
-import {colors} from '../../theme/tokens';
-import {BrandToolbar, serif, useViewport} from '../discovery/components';
+import {colors,editorialLayout,editorialType,typography} from '../../theme/tokens';
+import {useViewport} from '../discovery/components';
 import {ProfessionalLinks} from './ProfessionalLinks';
-import {Heading} from './Heading';
-import {Action, Fold} from '../workspace/ui';
+import {Heading,PageHeader} from './Heading';
+import {NavigationPreferences} from './NavigationPreferences';
+import {Button} from '../workspace/controls';
+import {RuledRow, Statistic} from '../workspace/editorial';
 import {usePrivateRecipes} from '../../platform/PrivateRecipesProvider';
 import {tm} from '../../i18n/taste';
 import {useTaste} from '../../platform/TasteProvider';
 import {backupText} from '../../i18n/backup';
 import {navigationStatusText} from '../../i18n/navigation-status';
 import {helpText} from '../../i18n/help';
+import {useBottles} from '../../platform/BottleProvider';
+import {pantryText} from '../../i18n/pantry';
 
 export function ProfessionalHomeScreen() {
   const app = useApp();
-  const compact = useViewport().width < 900;
-  return <SafeAreaView style={styles.screen} edges={['top']}>
+  return <SafeAreaView style={styles.screen} edges={[]}>
     <ScrollView contentContainerStyle={styles.page}><View style={styles.shell}>
-      <BrandToolbar {...app} showUnits={false}/>
-      <View style={[styles.professionalLayout, compact && styles.professionalLayoutCompact]}>
-        <View style={[styles.hero, styles.professionalHero, compact && styles.professionalPartCompact]}>
-          <Text style={styles.sectionNumber}>03 / GLASS NOTES</Text>
-          <Heading style={styles.title}>{professionalText(app.locale,'title')}</Heading>
-          <Text style={styles.subtitle}>{appNavigationText(app.locale,'professionalIntro')}</Text>
-        </View>
-        <View style={[styles.professionalDestinations, compact && styles.professionalPartCompact]}><ProfessionalLinks locale={app.locale} showHeading={false}/></View>
-      </View>
+      <PageHeader latinTitle="Professional Desk" localTitle={professionalText(app.locale,'title')}
+        subtitle={appNavigationText(app.locale,'professionalIntro')} locale={app.locale} compact/>
+      <ProfessionalLinks locale={app.locale} showHeading={false} includeIngredients/>
     </View></ScrollView>
   </SafeAreaView>;
 }
 
 export function PersonalHomeScreen() {
-  const app = useApp();
-  const {locale,unit,motionPaused,preferenceStorageAvailable} = app;
-  const favorites=useFavorites();
-  const privateRecipes=usePrivateRecipes();
-  const taste=useTaste();
-  const lab=useLab();
+  const app=useApp();
+  const {locale,unit,motionPaused,preferenceStorageAvailable}=app;
+  const {width}=useViewport();
+  const phone=width<=editorialLayout.phoneMax;
+  const favorites=useFavorites(),privateRecipes=usePrivateRecipes(),taste=useTaste(),lab=useLab(),bottles=useBottles();
   const copy=favoriteCopy(locale);
+  const label=(key:Parameters<typeof appNavigationText>[1])=>appNavigationText(locale,key);
   const count=(hydrated:boolean,available:boolean,value:number)=>{
     const state=collectionCountState(hydrated&&available,available);
-    return state==='value'?String(value):appNavigationText(locale,state==='loading'?'countLoading':'countUnavailable');
+    return state==='value'?value:label(state==='loading'?'countLoading':'countUnavailable');
   };
+  const saved=favorites.versionIds.length+favorites.unknownVersionIds.length;
+  const available=favorites.storageAvailable&&!favorites.error;
   const unavailableSections=[
-    {failed:!favorites.storageAvailable||!!favorites.error,title:copy.title,href:'/favorites'},
+    {failed:!available,title:copy.title,href:'/favorites'},
     {failed:!privateRecipes.storageAvailable||!!privateRecipes.error,title:backupText(locale,'privateTitle'),href:'/my-recipes'},
     {failed:!lab.storageAvailable||!!lab.error,title:professionalText(locale,'lab'),href:'/lab'},
     {failed:!!taste.error,title:tm(locale,'memoryTitle'),href:'/taste'},
   ] as const;
-  const favoritesSummary = favorites.hydrated && favorites.storageAvailable && !favorites.error
-    ? `${favorites.versionIds.length + favorites.unknownVersionIds.length} ${copy.count} · ${favorites.lists.length} ${favoriteListText(locale, 'listCount')}`
-    : count(favorites.hydrated, favorites.storageAvailable && !favorites.error, 0);
-  return <SafeAreaView style={styles.screen} edges={['top']}>
-    <ScrollView contentContainerStyle={styles.page}><View style={styles.shell}>
-      <BrandToolbar {...app} showUnits={false}/>
-      <View style={styles.hero}><Text style={styles.sectionNumber}>04 / GLASS NOTES</Text><Heading style={styles.title}>{appNavigationText(locale,'myTitle')}</Heading></View>
-      <View style={styles.destinations}>
-        <Destination index="01" href="/my-recipes" title={backupText(locale,'privateTitle')} description={navigationStatusText(locale,'privateHint')} count={count(privateRecipes.hydrated,privateRecipes.storageAvailable&&!privateRecipes.error,privateRecipes.recipes.length)}/>
-        <Destination index="02" href="/favorites" title={copy.title} description={`${navigationStatusText(locale,'favoriteHint')}\n${favoritesSummary}`}/>
-        <Destination index="03" href="/taste" title={tm(locale,'memoryTitle')} description={tm(locale,'memoryHint')} count={count(taste.hydrated,!taste.error,taste.savedState.entries.length)}/>
+  const profileEntries=[
+    {href:'/my-recipes',title:backupText(locale,'privateTitle'),description:navigationStatusText(locale,'privateHint'),value:count(privateRecipes.hydrated,privateRecipes.storageAvailable&&!privateRecipes.error,privateRecipes.recipes.length)},
+    {href:'/taste',title:tm(locale,'memoryTitle'),description:tm(locale,'memoryHint'),value:count(taste.hydrated,!taste.error,taste.savedState.entries.length)},
+    {href:'/favorites',title:copy.title,description:favorites.hydrated&&available?`${saved} ${copy.count} · ${favorites.lists.length} ${favoriteListText(locale,'listCount')}`:navigationStatusText(locale,'favoriteHint'),value:count(favorites.hydrated,available,saved)},
+  ] as const;
+  return <SafeAreaView style={styles.screen} edges={[]}>
+    <ScrollView contentContainerStyle={[styles.page,{paddingHorizontal:phone?20:width<1200?32:64}]}>
+      <View style={personal.page}>
+        <PageHeader latinTitle="Your Notebook" localTitle={label('myTitle')} locale={locale} subtitle={label('myIntro')}/>
+        <View style={[personal.tiles,phone&&personal.column]}>
+          {profileEntries.map(({href,title,description,value})=><Link key={href} href={href} asChild>
+            <Pressable accessibilityRole="link" style={StyleSheet.flatten([personal.tile,phone&&personal.tilePhone])}>
+              {typeof value==='number'?<Statistic value={value} valueStyle={personal.number}/>:<Text accessibilityLiveRegion="polite" style={personal.notice}>{value}</Text>}
+              <View style={personal.tileCopy}><Text style={personal.title}>{title}</Text><Text style={personal.hint}>{description}</Text></View>
+              <Text aria-hidden style={personal.arrow}>↗</Text>
+            </Pressable>
+          </Link>)}
+        </View>
+        {unavailableSections.filter(item=>item.failed).map(item=><RuledRow key={item.href} style={personal.row}>
+          <Text accessibilityRole="alert" style={[personal.hint,personal.warning]}>{item.title} · {navigationStatusText(locale,'storageIssue')}</Text>
+          <Link href={item.href} style={personal.link}>{navigationStatusText(locale,'reviewIssue')} ↗</Link>
+        </RuledRow>)}
+        <View style={[personal.columns,phone&&personal.column]}>
+          <View style={personal.section}>
+            <Heading level={2} style={personal.sectionTitle}>{label('workbench')}</Heading>
+            {(['lab','topics','bottles'] as const).map(key=><Destination key={key} href={`/${key}`}
+              title={professionalText(locale,key)} description={professionalText(locale,`${key}Description`)}
+              detail={key==='lab'&&lab.hydrated&&lab.storageAvailable&&!lab.error?`${lab.projects.length} ${label('labProjects')}`:key==='bottles'&&bottles.hydrated&&!bottles.error?pantryText(locale,'ownedBottles',{count:bottles.ids.length}):undefined}/>) }
+          </View>
+          <View style={personal.section}>
+            <Heading level={2} style={personal.sectionTitle}>{label('dataSettings')}</Heading>
+            <Destination href="/backup" title={backupText(locale,'title')} description={label('localDataDescription')}/>
+            <RuledRow style={personal.row}><Text style={personal.settingLabel}>{label('language')}</Text><NavigationPreferences languageOnly/></RuledRow>
+            <RuledRow style={personal.row}><Text style={personal.settingLabel}>{label('units')}</Text>
+              <View style={personal.units}>{(['ml','oz'] as const).map(choice=><Button key={choice} pill style={personal.unit} label={choice==='ml'?'ml':'fl oz'} selected={unit===choice} onPress={()=>app.setUnit(choice)}/>)}</View>
+            </RuledRow>
+            <RuledRow style={personal.row}><Text style={personal.settingLabel}>{label('motion')}</Text><Button pill label={label(motionPaused?'motionPaused':'motionOn')} onPress={()=>app.setMotionPaused(!motionPaused)}/></RuledRow>
+            {!preferenceStorageAvailable&&<Text accessibilityRole="alert" style={[personal.hint,personal.warning]}>{label('preferencesStorageWarning')}</Text>}
+            <Destination href="/help" title={helpText(locale,'title')} description={helpText(locale,'hint')}/>
+          </View>
+        </View>
+        <Text style={personal.note}>{label('localDataDescription')}</Text>
       </View>
-      {unavailableSections.filter(item=>item.failed).map(item=><View key={item.href} style={styles.storageNotice}><Text accessibilityRole="alert" style={styles.warning}>{item.title} · {navigationStatusText(locale,'storageIssue')}</Text><Link href={item.href} asChild><Pressable accessibilityRole="link" style={styles.issueLink}><Text style={styles.hint}>{navigationStatusText(locale,'reviewIssue')} ›</Text></Pressable></Link></View>)}
-      <View style={styles.settings}>
-        <Fold title={appNavigationText(locale,'preferences')}>
-          <Text style={styles.hint}>{navigationStatusText(locale,'languageHint')}</Text>
-          <View style={styles.settingRow}><Text style={styles.settingLabel}>{appNavigationText(locale,'units')}</Text><Action label={unit==='ml'?'ML':'FL OZ'} onPress={()=>app.setUnit(unit==='ml'?'oz':'ml')}/></View>
-          <View style={styles.settingRow}><Text style={styles.settingLabel}>{appNavigationText(locale,'motion')}</Text><Action label={appNavigationText(locale,motionPaused?'motionPaused':'motionOn')} onPress={()=>app.setMotionPaused(!motionPaused)}/></View>
-        </Fold>
-        {!preferenceStorageAvailable&&<Text accessibilityRole="alert" style={styles.warning}>{appNavigationText(locale,'preferencesStorageWarning')}</Text>}
-        <Destination href="/backup" title={backupText(locale,'title')} description={appNavigationText(locale,'localDataDescription')}/>
-        <Destination href="/help" title={helpText(locale,'title')} description={helpText(locale,'hint')}/>
-      </View>
-    </View></ScrollView>
+    </ScrollView>
   </SafeAreaView>;
 }
 
-function Destination({href,title,description,count,index}: {href:'/my-recipes'|'/favorites'|'/taste'|'/backup'|'/help';title:string;description:string;count?:string;index?:string}) {
-  return <Link href={href as React.ComponentProps<typeof Link>['href']} asChild><Pressable accessibilityRole="link" style={styles.destination}>
-    {index && <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Text style={styles.destinationNumber}>{index}</Text></View>}
-    <View style={styles.destinationCopy}><Text style={styles.destinationTitle}>{title}</Text><Text style={styles.hint}>{description}</Text></View>
-    {count!==undefined&&<Text style={styles.count}>{count}</Text>}<View style={styles.arrowCircle}><Text style={styles.arrow}>↗</Text></View>
-  </Pressable></Link>;
+function Destination({href,title,description,detail}: {href:Href;title:string;description:string;detail?:string}) {
+  return <Link href={href} asChild><Pressable accessibilityRole="link"><RuledRow style={personal.row}>
+    <View style={personal.tileCopy}><Text style={personal.settingLabel}>{title}</Text><Text style={personal.hint}>{description}</Text>{detail&&<Text style={personal.hint}>{detail}</Text>}</View>
+    <Text aria-hidden style={personal.arrow}>↗</Text>
+  </RuledRow></Pressable></Link>;
 }
+
+const personal=StyleSheet.create({
+  page:{width:'100%',maxWidth:1312,alignSelf:'center',paddingTop:20,gap:28},
+  tiles:{flexDirection:'row',gap:18},
+  tile:{flexGrow:1,flexBasis:0,minWidth:0,flexDirection:'row',alignItems:'center',gap:12,paddingVertical:18,borderTopWidth:1,borderBottomWidth:1,borderColor:colors.border},
+  tilePhone:{flexGrow:0,flexBasis:'auto',minHeight:88},
+  tileCopy:{flex:1,minWidth:0,gap:4},number:{fontSize:58,lineHeight:64},
+  title:{fontFamily:typography.body,fontSize:24,lineHeight:31,color:colors.text},
+  hint:{color:colors.secondary,fontSize:editorialType.control,lineHeight:21},
+  notice:{color:colors.secondary,fontSize:editorialType.control,maxWidth:105},
+  columns:{flexDirection:'row',alignItems:'flex-start',gap:40},column:{flexDirection:'column',alignItems:'stretch'},
+  section:{flex:1,minWidth:0},sectionTitle:{fontFamily:typography.body,fontSize:30,lineHeight:38,color:colors.text,paddingBottom:13,borderBottomWidth:1,borderColor:colors.ruleStrong},
+  row:{justifyContent:'space-between'},settingLabel:{color:colors.text,fontSize:editorialType.dataValue,lineHeight:25,fontFamily:typography.body,flexShrink:1},
+  warning:{color:colors.danger,flexShrink:1},link:{color:colors.accent,fontSize:editorialType.control},
+  units:{flexDirection:'row',gap:6},unit:{width:65},arrow:{color:colors.accent,fontSize:20,lineHeight:24},
+  note:{color:colors.secondary,fontSize:editorialType.metadata,lineHeight:21,paddingTop:13,borderTopWidth:1,borderColor:colors.border},
+});
 
 const styles=StyleSheet.create({
   screen:{flex:1,backgroundColor:'transparent'},
   page:{flexGrow:1,paddingHorizontal:26,paddingBottom:64},
   shell:{width:'100%',maxWidth:1100,alignSelf:'center'},
-  hero:{paddingTop:32,paddingBottom:36,maxWidth:720},
-  sectionNumber:{fontSize:10,lineHeight:17,letterSpacing:1.8,color:colors.accent,marginBottom:22},
-  title:{color:colors.text,fontFamily:serif,fontSize:54,lineHeight:68,fontWeight:'400'},
-  subtitle:{color:colors.secondary,fontSize:15,lineHeight:26,marginTop:22,maxWidth:400},
-  professionalLayout:{flexDirection:'row',alignItems:'flex-start',gap:58,paddingTop:20},
-  professionalLayoutCompact:{flexDirection:'column',gap:0,paddingTop:0},
-  professionalHero:{flex:1,width:'100%'},
-  professionalDestinations:{flex:1,width:'100%',paddingTop:20},
-  professionalPartCompact:{flex:undefined,paddingTop:20},
-  destinations:{borderTopWidth:1,borderColor:colors.border},
-  destination:{minHeight:116,paddingVertical:24,borderBottomWidth:1,borderColor:colors.border,flexDirection:'row',alignItems:'center',gap:20},
-  destinationNumber:{width:22,color:colors.muted,fontSize:10,letterSpacing:1},
-  destinationCopy:{flex:1,minWidth:0,gap:6},
-  destinationTitle:{fontFamily:serif,color:colors.text,fontSize:28,lineHeight:38,fontWeight:'400'},
-  hint:{color:colors.secondary,fontSize:13,lineHeight:21},
-  count:{fontFamily:serif,color:colors.accent,fontSize:25,lineHeight:34,maxWidth:'28%',textAlign:'right'},
-  arrowCircle:{height:34,width:34,borderRadius:17,borderWidth:1,borderColor:colors.border,alignItems:'center',justifyContent:'center'},
-  arrow:{color:colors.accent,fontSize:18,lineHeight:25},
-  settings:{marginTop:46},
-  settingRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:14},
-  settingLabel:{color:colors.text,fontSize:15,lineHeight:23,flex:1},
-  warning:{color:colors.amber,fontSize:13,lineHeight:21,marginVertical:10},
-  storageNotice:{borderBottomWidth:1,borderColor:colors.border,paddingVertical:8},
-  issueLink:{minHeight:44,justifyContent:'center',alignSelf:'flex-start'},
-  pressed:{opacity:0.7},
 });

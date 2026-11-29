@@ -1,4 +1,4 @@
-import type {Catalogue,Flavour,RecipeVersion,SearchQuery} from '../contracts';
+import type {Catalogue,Flavour,RecipeVersion,SearchQuery,SearchResult} from '../contracts';
 import {recipeFingerprint,recipeSnapshot} from '../making';
 import {searchCocktails} from '../search';
 import {
@@ -164,34 +164,46 @@ function signal(ids:string[]):TasteSignal{
   return{supportCount,weight:2*supportCount/(supportCount+2),feedbackIds:[...ids].sort().slice(0,3)};
 }
 
-export function rankWithTaste(catalogue:Catalogue,query:SearchQuery,stateValue:TasteState):TasteResult[]{
-  const searched=searchCocktails(catalogue,query);
+export type TasteRanker=(searched:readonly SearchResult[])=>TasteResult[];
+
+/** Reuse validated feedback and exact-source matches across queries against this catalogue. */
+export function prepareTasteRanking(catalogue:Catalogue,stateValue:TasteState):TasteRanker{
   const state=validateTasteState(stateValue);
-  if(state.entries.length===0)return searched.map(result=>({...result,memoryReasons:[]}));
+  if(state.entries.length===0)return searched=>searched.map(result=>({...result,memoryReasons:[]}));
   const versions=new Map(catalogue.versions.map(version=>[version.id,version]));
   const latest=latestByIdentity(state.entries);
   const profile=profileFromLatest(latest.values());
-  const exactByVersion=new Map<string,TasteFeedback>();
-  for(const id of new Set(searched.flatMap(result=>result.versionIds))){
-    const version=versions.get(id);if(!version)continue;
-    const current=recipeSnapshot(catalogue,id);
-    if(!current)continue;
-    const entry=latest.get(identity(id,recipeFingerprint(current)));
-    if(entry&&entry.recipe.version.sourceId===version.sourceId&&entry.recipe.source.id===version.sourceId)exactByVersion.set(id,entry);
-  }
-  const ranked=searched.map((result,index)=>{
-    const candidates=result.versionIds.map((id,versionIndex)=>{
-      const version=versions.get(id);
-      const memory=version?versionMemory(version,exactByVersion.get(id),profile):{score:0,reasons:[]};
-      return{id,versionIndex,memory};
+  const observedVersions=new Set(state.entries.map(entry=>entry.recipe.version.id));
+  const exactByVersion=new Map<string,TasteFeedback|undefined>();
+  const rememberedVersion=(version:RecipeVersion):TasteFeedback|undefined=>{
+    if(!observedVersions.has(version.id))return undefined;
+    if(!exactByVersion.has(version.id)){
+      const current=recipeSnapshot(catalogue,version.id);
+      const entry=current?latest.get(identity(version.id,recipeFingerprint(current))):undefined;
+      const exact=entry&&entry.recipe.version.sourceId===version.sourceId&&entry.recipe.source.id===version.sourceId;
+      exactByVersion.set(version.id,exact?entry:undefined);
+    }
+    return exactByVersion.get(version.id);
+  };
+  return searched=>{
+    const ranked=searched.map((result,index)=>{
+      const candidates=result.versionIds.map((id,versionIndex)=>{
+        const version=versions.get(id);
+        const memory=version?versionMemory(version,rememberedVersion(version),profile):{score:0,reasons:[]};
+        return{id,versionIndex,memory};
+      });
+      const originalIndex=Math.max(0,result.versionIds.indexOf(result.selectedVersionId));
+      candidates.sort((left,right)=>right.memory.score-left.memory.score||(left.versionIndex===originalIndex?-1:right.versionIndex===originalIndex?1:left.versionIndex-right.versionIndex));
+      const selected=candidates[0];
+      return{index,memoryScore:selected?.memory.score??0,result:{...result,selectedVersionId:selected?.id??result.selectedVersionId,memoryReasons:selected?.memory.reasons??[]}};
     });
-    const originalIndex=Math.max(0,result.versionIds.indexOf(result.selectedVersionId));
-    candidates.sort((left,right)=>right.memory.score-left.memory.score||(left.versionIndex===originalIndex?-1:right.versionIndex===originalIndex?1:left.versionIndex-right.versionIndex));
-    const selected=candidates[0];
-    return{index,memoryScore:selected?.memory.score??0,result:{...result,selectedVersionId:selected?.id??result.selectedVersionId,memoryReasons:selected?.memory.reasons??[]}};
-  });
-  ranked.sort((left,right)=>right.memoryScore-left.memoryScore||left.index-right.index);
-  return ranked.map(item=>item.result);
+    ranked.sort((left,right)=>right.memoryScore-left.memoryScore||left.index-right.index);
+    return ranked.map(item=>item.result);
+  };
+}
+
+export function rankWithTaste(catalogue:Catalogue,query:SearchQuery,stateValue:TasteState):TasteResult[]{
+  return prepareTasteRanking(catalogue,stateValue)(searchCocktails(catalogue,query));
 }
 
 function latestByIdentity(entries:readonly TasteFeedback[]):Map<string,TasteFeedback>{

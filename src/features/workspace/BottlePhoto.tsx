@@ -7,7 +7,7 @@ import type {BottleMedia} from '../../domain/bottles/media';
 import type {Bottle, BottleFamily} from '../../domain/bottles/types';
 import {bottleDisplayName} from '../../domain/bottles/format';
 import {bottleMediaText} from '../../i18n/bottle-media';
-import {colors, radii} from '../../theme/tokens';
+import {colors, editorialType, radii} from '../../theme/tokens';
 
 type BottlePhotoSize = 'card' | 'compare' | 'chooser';
 
@@ -35,9 +35,8 @@ export function BottlePhoto({bottle, locale, size = 'card'}: {bottle: Bottle; lo
         resizeMode="contain"
         source={media!.image}
         style={framedStyle ?? styles.image}
-      /> : <View accessibilityLabel={`${bottleMediaText(locale, 'unavailable')}: ${name}`} style={styles.fallback}>
+      /> : <View accessibilityRole="image" accessibilityLabel={`${bottleMediaText(locale, 'unavailable')}: ${name}`} style={styles.fallback}>
         <BottleGlyph family={bottle.family}/>
-        <Text numberOfLines={2} style={[styles.fallbackName, size === 'chooser' && styles.fallbackNameSmall]}>{name}</Text>
       </View>}
     </View>
   </View>;
@@ -77,25 +76,21 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#466052',
+    borderColor: colors.controlBorder,
     borderRadius: radii.small,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.photoMat,
     padding: 6,
   },
   clip: {flex: 1, overflow: 'hidden'},
   image: {width: '100%', height: '100%'},
   fallback: {flex: 1, alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 3},
-  fallbackName: {color: '#31443a', fontSize: 10, lineHeight: 13, fontWeight: '700', textAlign: 'center'},
-  fallbackNameSmall: {fontSize: 8, lineHeight: 10},
   source: {gap: 8},
-  sourceLabel: {color: colors.secondary, fontSize: 12, lineHeight: 19, fontWeight: '600'},
-  sourceLink: {alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center'},
-  sourceLinkText: {color: colors.accent, fontSize: 13, lineHeight: 19, fontWeight: '600'},
-  note: {color: colors.muted, fontSize: 12, lineHeight: 19},
+  sourceLabel: {color: colors.secondary, fontSize: editorialType.dataLabel, lineHeight: 21, fontWeight: '600'},
+  note: {color: colors.muted, fontSize: editorialType.metadata, lineHeight: 20},
   glyph: {width: 22, height: 38, alignItems: 'center', justifyContent: 'flex-end'},
-  glyphNeck: {width: 7, height: 10, borderColor: '#466052', borderWidth: 1, borderBottomWidth: 0, borderTopLeftRadius: 2, borderTopRightRadius: 2},
-  glyphBody: {width: 20, height: 27, borderWidth: 1, borderColor: '#466052', backgroundColor: 'rgba(255,255,255,0.38)', justifyContent: 'center', alignItems: 'center'},
-  glyphLabel: {width: 13, height: 9, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#718277'},
+  glyphNeck: {width: 7, height: 10, borderColor: colors.controlBorder, borderWidth: 1, borderBottomWidth: 0, borderTopLeftRadius: 2, borderTopRightRadius: 2},
+  glyphBody: {width: 20, height: 27, borderWidth: 1, borderColor: colors.controlBorder, backgroundColor: colors.panel, justifyContent: 'center', alignItems: 'center'},
+  glyphLabel: {width: 13, height: 9, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.muted},
 });
 
 function BottleGlyph({family}: {family: BottleFamily}) {

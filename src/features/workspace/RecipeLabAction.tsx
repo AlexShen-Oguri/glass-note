@@ -15,5 +15,5 @@ export function RecipeLabAction({version:v,locale}:{version:RecipeVersion;locale
     const id=lab.createProject({name:source.title,source});
     router.push({pathname:'/lab' as never,params:{project:id}});
   }catch{setError(true);}};
-  return <View style={{gap:8,marginVertical:20}}><Action label={labText(locale,'copyRecipe')} disabled={!lab.hydrated} onPress={copy}/>{error&&<Text style={ws.error}>{labText(locale,'failed')}</Text>}</View>;
+  return <View style={{gap:8}}><Action pill label={labText(locale,'copyRecipe')} disabled={!lab.hydrated} onPress={copy}/>{error&&<Text style={ws.error}>{labText(locale,'failed')}</Text>}</View>;
 }

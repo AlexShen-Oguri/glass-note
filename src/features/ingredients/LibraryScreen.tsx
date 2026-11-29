@@ -1,5 +1,5 @@
-import {Heading} from '../navigation/Heading';
-import {CocktailOriginalName} from '../names/OriginalName';
+import {PageHeader} from '../navigation/Heading';
+import {DrinkName} from '../names/OriginalName';
 import React, {useMemo, useState} from 'react';
 import {FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {router} from 'expo-router';
@@ -17,14 +17,17 @@ import {usePantry} from '../../platform/PantryProvider';
 import {useBottles} from '../../platform/BottleProvider';
 import {mergeOwnedPantry} from '../../domain/ingredients/presence';
 import {media} from '../../media';
-import {colors} from '../../theme/tokens';
-import {BrandToolbar, PhotoFrame, serif, useViewport} from '../discovery/components';
+import {colors, editorialType, radii} from '../../theme/tokens';
+import {PhotoFrame, serif, useViewport} from '../discovery/components';
 import {IngredientPicture} from './IngredientPicture';
 import {LibraryLinks} from '../navigation/LibraryLinks';
 import {bottles} from '../../content/bottles';
 import {labText} from '../../i18n/lab';
 import {persistenceText} from '../../i18n/local-persistence';
-import {Fold} from '../workspace/ui';
+import {Fold, Panel} from '../workspace/ui';
+import {Chip} from '../workspace/controls';
+import {Statistic} from '../workspace/editorial';
+import {ProfessionalLinks} from '../navigation/ProfessionalLinks';
 
 const entries = canonicalIngredientEntries(catalogue);
 const availableGroups = INGREDIENT_GROUPS.filter(group=>entries.some(entry=>entry.group===group));
@@ -61,6 +64,8 @@ export default function LibraryScreen({mode = 'library', ingredientId}: {mode?: 
   const toggleOwnership=(id:string)=>{if(derivedOnly(id))router.push({pathname:'/bottles' as never,params:{concept:id}});else toggleIngredient(id);};
   const ingredientPath = (id: string) => router.push({pathname: '/ingredients/[id]', params: {id}} as never);
   const detail = Boolean(ingredientId);
+  const pageTitle = entry?.ingredient.name[locale] ?? lib(locale,mode);
+  const latinTitle = entry?.ingredient.name.en ?? (mode==='library'?'Ingredient Library':'My Cabinet');
   const columns = width >= 980 ? 3 : width >= 650 ? 2 : 1;
   const openRecipe = (cocktailId: string, versionId: string) => router.push({pathname:'/cocktails/[id]',params:{id:cocktailId,version:versionId,from:'ingredients'}} as never);
   const retryStorage = async () => {
@@ -72,26 +77,28 @@ export default function LibraryScreen({mode = 'library', ingredientId}: {mode?: 
   return <SafeAreaView style={styles.screen}>
     <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
       <View style={styles.container}>
-        <BrandToolbar {...app} />
         <View style={styles.navigation}>
           <Pressable accessibilityRole="link" onPress={() => router.push('/discover' as never)} style={styles.nav}><Text style={styles.subtle}>← {lib(locale,'browse')}</Text></Pressable>
           <Pressable accessibilityRole="link" onPress={() => router.push((mode === 'pantry' ? '/ingredients' : '/pantry') as never)} style={styles.destination}><Text style={styles.destinationText}>{lib(locale,mode === 'pantry' ? 'library' : 'pantry')} · {mode === 'pantry' ? entries.length : ownershipReady ? entries.filter(item=>owned(item.ingredient.id)).length : '—'} ↗</Text></Pressable>
         </View>
+        {mode==='library'&&<ProfessionalLinks locale={locale} variant="nav" selected="ingredients" includeIngredients/>}
+        {detail&&<Pressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace('/ingredients' as never)} style={styles.nav}><Text style={styles.subtle}>← {lib(locale,'back')}</Text></Pressable>}
+        <PageHeader latinTitle={latinTitle} localTitle={pageTitle} locale={locale} compact subtitle={
+          detail ? entry&&lib(locale,entry.group) : mode==='library' ? guideText(locale,'intro') : lib(locale,'intro')
+        }/>
         {(!storageAvailable||bottleStore.error==='read'||bottleStore.error==='write') && <View accessibilityRole="alert" style={styles.warningPanel}>
           <Text style={styles.warningTitle}>{persistenceText(locale, error === 'read'||bottleStore.error==='read' ? 'readTitle' : 'writeTitle')}</Text>
           <Text style={styles.warning}>{persistenceText(locale, error === 'read'||bottleStore.error==='read' ? 'pantryRead' : 'pantryWrite')}</Text>
           <Pressable accessibilityRole="button" disabled={retrying} onPress={() => void retryStorage()} style={styles.retry}><Text style={styles.retryText}>{persistenceText(locale, retrying ? 'retrying' : 'retry')}</Text></Pressable>
         </View>}
         {detail && entry ? <>
-          <Pressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace('/ingredients' as never)} style={styles.nav}><Text style={styles.subtle}>← {lib(locale,'back')}</Text></Pressable>
-          <View style={styles.detailHero}><IngredientPicture ingredient={entry.ingredient} size={width < 500 ? 100 : 132}/><View style={styles.flex}><Text style={styles.eyebrow}>{lib(locale,entry.group)}</Text>
-            <Heading level={1} style={styles.title}>{entry.ingredient.name[locale]}</Heading>
-            {locale !== 'en' && <Text style={styles.subtitle}>{entry.ingredient.name.en}</Text>}
-          </View></View>
           {entry.ingredient.guide?.nameOrigin?.[locale] === 'fallback' && <Text style={styles.note}>{guideText(locale,'fallback')}</Text>}
           {entry.ingredient.guide?.nameOrigin?.[locale] === 'draft' && <Text style={styles.note}>{guideText(locale,'draft')}</Text>}
-          <Pressable accessibilityRole={derivedOnly(entry.ingredient.id)?"link":"checkbox"} accessibilityState={derivedOnly(entry.ingredient.id)?undefined:{checked:owned(entry.ingredient.id)}} disabled={!ownershipReady||!storageAvailable} onPress={() => toggleOwnership(entry.ingredient.id)} style={[styles.primary,owned(entry.ingredient.id)&&styles.ownedButton]}><Text style={styles.primaryText}>{owned(entry.ingredient.id) ? '✓ ' : '+ '}{lib(locale,owned(entry.ingredient.id)?'owned':'add')}</Text></Pressable>
-          <View style={styles.guidePanel}><Text style={styles.sectionTitle}>{guideText(locale,'guide')}</Text><Text style={styles.body}>{ingredientUseNote(entry.ingredient,locale)}</Text><Text style={styles.note}>{materialText(locale,'matching')}</Text></View>
+          <Pressable accessibilityRole={derivedOnly(entry.ingredient.id)?"link":"checkbox"} accessibilityState={derivedOnly(entry.ingredient.id)?undefined:{checked:owned(entry.ingredient.id)}} disabled={!ownershipReady||!storageAvailable} onPress={() => toggleOwnership(entry.ingredient.id)} style={[styles.primary,owned(entry.ingredient.id)&&styles.ownedButton]}><Text style={[styles.primaryText, owned(entry.ingredient.id) && styles.ownedText]}>{owned(entry.ingredient.id) ? '✓ ' : '+ '}{lib(locale,owned(entry.ingredient.id)?'owned':'add')}</Text></Pressable>
+          <View style={styles.guidePanel}><View style={styles.detailGuide}>
+            <IngredientPicture ingredient={entry.ingredient} size={width < 500 ? 76 : 96}/>
+            <Text accessibilityRole="header" style={[styles.sectionTitle,styles.flex]}>{guideText(locale,'guide')}</Text>
+          </View><Text style={styles.body}>{ingredientUseNote(entry.ingredient,locale)}</Text><Text style={styles.note}>{materialText(locale,'matching')}</Text></View>
           <View style={styles.section}><Text style={styles.sectionTitle}>{guideText(locale,'identity')}</Text>
             <Text style={styles.note}>{guideText(locale,'original')}</Text><Text style={styles.body}>{entry.ingredient.guide?.source?.canonicalName ?? entry.ingredient.name.en}</Text>
             {Boolean(entry.ingredient.guide?.parents.length) && <><Text style={styles.note}>{guideText(locale,'parent')}</Text><Text style={styles.body}>{entry.ingredient.guide!.parents.join(' · ')}</Text></>}
@@ -113,25 +120,22 @@ export default function LibraryScreen({mode = 'library', ingredientId}: {mode?: 
             {entry.cocktailIds.map(id => {
               const cocktail = catalogue.cocktails.find(c => c.id === id)!;
               const version = entry.versions.find(v => v.id === cocktail.defaultVersionId) ?? entry.versions.find(v => v.cocktailId === id)!;
-              return <Pressable key={id} accessibilityRole="button" onPress={() => openRecipe(id,version.id)} style={styles.recipeRow}><View style={styles.flex}><Text style={styles.rowName}>{cocktail.name[locale]}</Text><CocktailOriginalName cocktail={cocktail} locale={locale} /></View><Text style={styles.link}>↗</Text></Pressable>;
+              return <Pressable key={id} accessibilityRole="button" onPress={() => openRecipe(id,version.id)} style={styles.recipeRow}><View style={styles.flex}><DrinkName style={styles.rowName} cocktail={cocktail} locale={locale}/></View><Text style={styles.link}>↗</Text></Pressable>;
             })}
           </View>
-        </> : detail ? <Text style={styles.note}>{lib(locale,'noResults')}</Text> : <>
-          <Text style={styles.eyebrow}>GLASS NOTES / {mode === 'pantry' ? '02' : '01'}</Text>
-          <Heading level={1} style={styles.title}>{lib(locale,mode)}</Heading>
-          <Text style={styles.subtitle}>{mode === 'library' ? guideText(locale,'intro') : lib(locale,'intro')}</Text>
+        </> : detail ? <Panel><Text style={styles.empty}>{lib(locale,'noResults')}</Text></Panel> : <>
           {mode === 'library' ? <>
             <TextInput value={search} onChangeText={v => {setSearch(v);setLimit(24);}} placeholder={lib(locale,'search')} accessibilityLabel={lib(locale,'search')} placeholderTextColor={colors.muted} style={styles.search} clearButtonMode="while-editing" />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-              <Pressable accessibilityRole="button" accessibilityState={{selected:!group}} onPress={() => {setGroup(undefined);setLimit(24);}} style={[styles.chip,!group&&styles.chipActive]}><Text style={styles.chipText}>{lib(locale,'all')}</Text></Pressable>
-              {availableGroups.map(value => <Pressable key={value} accessibilityRole="button" accessibilityState={{selected:group===value}} onPress={() => {setGroup(value);setLimit(24);}} style={[styles.chip,group===value&&styles.chipActive]}><Text style={styles.chipText}>{lib(locale,value)}</Text></Pressable>)}
+              <Chip label={lib(locale,'all')} selected={!group} onPress={() => {setGroup(undefined);setLimit(24);}}/>
+              {availableGroups.map(value => <Chip key={value} label={lib(locale,value)} selected={group===value} onPress={() => {setGroup(value);setLimit(24);}}/>)}
             </ScrollView>
-            <View style={styles.listMeta}><Text style={styles.resultCount}>{filtered.length} <Text style={styles.note}>/ {entries.length}</Text></Text><View style={styles.chips}><Pressable accessibilityRole="checkbox" accessibilityState={{checked:onlyLinked}} onPress={() => {setOnlyLinked(!onlyLinked);setLimit(24);}} style={[styles.chip,onlyLinked&&styles.chipActive]}><Text style={styles.chipText}>{onlyLinked ? '✓ ' : ''}{guideText(locale,'barOnly')}</Text></Pressable><Pressable accessibilityRole="checkbox" accessibilityState={{checked:onlyOwned}} onPress={() => {setOnlyOwned(!onlyOwned);setLimit(24);}} style={[styles.chip,onlyOwned&&styles.chipActive]}><Text style={styles.chipText}>{onlyOwned ? '✓ ' : ''}{lib(locale,'owned')}</Text></Pressable></View></View>
+            <View style={styles.listMeta}><View style={styles.tally} accessibilityLiveRegion="polite"><Statistic value={filtered.length} valueStyle={styles.resultCount}/><Text style={styles.note}>/ {entries.length}</Text></View><View style={styles.chips}><Pressable accessibilityRole="checkbox" accessibilityState={{checked:onlyLinked}} onPress={() => {setOnlyLinked(!onlyLinked);setLimit(24);}} style={[styles.chip,onlyLinked&&styles.chipActive]}><Text style={styles.chipText}>{onlyLinked ? '✓ ' : ''}{guideText(locale,'barOnly')}</Text></Pressable><Pressable accessibilityRole="checkbox" accessibilityState={{checked:onlyOwned}} onPress={() => {setOnlyOwned(!onlyOwned);setLimit(24);}} style={[styles.chip,onlyOwned&&styles.chipActive]}><Text style={styles.chipText}>{onlyOwned ? '✓ ' : ''}{lib(locale,'owned')}</Text></Pressable></View></View>
             <View style={styles.grid}>{filtered.slice(0,limit).map(e => <View key={e.ingredient.id} style={[styles.ingredient,{width:columns===3?'32%':columns===2?'49%':'100%'}]}>
-              <Pressable accessibilityRole="button" onPress={() => ingredientPath(e.ingredient.id)} style={styles.ingredientInfo}><IngredientPicture ingredient={e.ingredient}/><View style={styles.flex}><Text style={styles.eyebrow}>{lib(locale,e.group)}</Text><Text style={styles.rowName}>{e.ingredient.name[locale]}</Text><Text style={styles.note}>{e.cocktailIds.length ? `${guideText(locale,'barOnly')} · ${e.cocktailIds.length}` : guideText(locale,'learn')} ↗</Text></View></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => ingredientPath(e.ingredient.id)} style={styles.ingredientInfo}><IngredientPicture ingredient={e.ingredient}/><View style={styles.flex}><Text style={styles.rowMeta}>{lib(locale,e.group)}</Text><Text style={styles.rowName}>{e.ingredient.name[locale]}</Text><Text style={styles.rowMeta}>{e.cocktailIds.length ? `${guideText(locale,'barOnly')} · ${e.cocktailIds.length}` : guideText(locale,'learn')} ↗</Text></View></Pressable>
               <Pressable accessibilityRole={derivedOnly(e.ingredient.id)?"link":"checkbox"} accessibilityLabel={`${lib(locale,owned(e.ingredient.id)?'owned':'add')}: ${e.ingredient.name[locale]}`} accessibilityState={derivedOnly(e.ingredient.id)?undefined:{checked:owned(e.ingredient.id)}} disabled={!ownershipReady||!storageAvailable} onPress={() => toggleOwnership(e.ingredient.id)} style={[styles.addButton,owned(e.ingredient.id)&&styles.added]}><Text style={styles.addText}>{owned(e.ingredient.id)?'✓':'+'}</Text></Pressable>
             </View>)}</View>
-            {!filtered.length&&<Text style={styles.empty}>{lib(locale,'noResults')}</Text>}
+            {!filtered.length&&<Panel><Text style={styles.empty}>{lib(locale,'noResults')}</Text></Panel>}
             {filtered.length>limit&&<Pressable accessibilityRole="button" onPress={() => setLimit(limit+24)} style={styles.more}><Text style={styles.link}>{lib(locale,'more')} ↓</Text></Pressable>}
           </> : !hydrated ? storageAvailable ? <Text style={styles.note}>{persistenceText(locale,'pantryLoading')}</Text> : null : <>
             <Text style={styles.note}>{pantry.ingredientIds.length} · {lib(locale,'owned')}</Text>
@@ -143,8 +147,8 @@ export default function LibraryScreen({mode = 'library', ingredientId}: {mode?: 
               <View style={styles.grid}>{visibleMatches.slice(0,limit).map(m => {
                 const cocktail=catalogue.cocktails.find(c=>c.id===m.cocktailId)!;
                 return <Pressable key={m.cocktailId} accessibilityRole="button" onPress={() => openRecipe(m.cocktailId,m.versionId)} style={[styles.cocktailCard,{width:columns===3?'32%':columns===2?'49%':'100%'}]}>
-                  <PhotoFrame asset={media[m.cocktailId]} accent={cocktail.accent} locale={locale} height={220} preserveAspect borderRadius={15}/>
-                  <View style={styles.cardCopy}><Text style={styles.eyebrow}>{lib(locale,shelfFor(m))}</Text><Text style={styles.rowName}>{cocktail.name[locale]}</Text><CocktailOriginalName cocktail={cocktail} locale={locale} />
+                  <PhotoFrame asset={media[m.cocktailId]} locale={locale} thumbnail borderRadius={15}/>
+                  <View style={styles.cardCopy}><Text style={styles.eyebrow}>{lib(locale,shelfFor(m))}</Text><DrinkName style={styles.rowName} cocktail={cocktail} locale={locale}/>
                     {m.missingIngredientIds.length>0&&<Text style={styles.missing}>{lib(locale,'missing')}: {m.missingIngredientIds.map(name).join(' · ')}</Text>}
                     {m.unconfirmedBrands.length>0&&<Text style={styles.missing}>{lib(locale,'check')}: {m.unconfirmedBrands.map(b=>catalogue.brands.find(x=>x.id===b.brandId)?.name??b.brandId).join(' · ')}</Text>}
                     {m.preparationNeedsReview&&<Text style={styles.missing}>{lib(locale,'preparationHint')}</Text>}
@@ -169,17 +173,18 @@ export default function LibraryScreen({mode = 'library', ingredientId}: {mode?: 
 const styles=StyleSheet.create({
   ownedStrip:{height:106,flexGrow:0},
   screen:{flex:1,backgroundColor:'transparent'},scroll:{paddingHorizontal:22,paddingBottom:48},container:{width:'100%',maxWidth:1280,alignSelf:'center'},
-  navigation:{flexDirection:'row',justifyContent:'space-between',flexWrap:'wrap',gap:8,marginVertical:20},nav:{minHeight:44,justifyContent:'center'},subtle:{color:colors.secondary,fontSize:13},link:{color:colors.accent,fontSize:13,lineHeight:20},
-  destination:{minHeight:46,justifyContent:'center',paddingHorizontal:18,borderRadius:4,backgroundColor:colors.raised,borderWidth:1,borderColor:colors.accentDark},destinationText:{fontSize:14,fontWeight:'600',color:colors.accent},
-  detailHero:{flexDirection:'row',alignItems:'center',gap:22,marginVertical:16},guidePanel:{backgroundColor:'transparent',borderTopWidth:1,borderBottomWidth:1,borderColor:colors.border,borderRadius:4,padding:23,marginTop:18,gap:12},body:{fontSize:15,lineHeight:26,color:colors.secondary,marginBottom:12},resultCount:{fontSize:23,fontFamily:serif,color:colors.text},ownedTile:{flexDirection:'row',gap:10,alignItems:'center',padding:10,paddingRight:16,borderWidth:1,borderColor:colors.border,borderRadius:18},
-  eyebrow:{fontSize:10,letterSpacing:1.5,color:colors.muted,marginBottom:9},title:{fontFamily:serif,fontSize:38,lineHeight:49,color:colors.text,marginBottom:8},subtitle:{fontSize:16,lineHeight:26,color:colors.secondary,marginBottom:20},note:{fontSize:12,lineHeight:20,color:colors.muted},
-  primary:{alignSelf:'flex-start',backgroundColor:colors.accent,paddingVertical:14,paddingHorizontal:22,borderRadius:4,marginVertical:12},ownedButton:{backgroundColor:'#d1dccc'},primaryText:{fontSize:14,color:colors.background,fontWeight:'600'},
-  search:{minHeight:54,borderWidth:1,borderColor:colors.border,borderRadius:4,paddingHorizontal:18,fontSize:15,color:colors.text,backgroundColor:colors.panel,marginTop:4},
-  filters:{gap:8,paddingVertical:18},chips:{flexDirection:'row',flexWrap:'wrap',gap:9,marginTop:15},chip:{minHeight:44,paddingHorizontal:15,paddingVertical:12,borderWidth:1,borderColor:colors.border,borderRadius:4,justifyContent:'center'},chipActive:{backgroundColor:colors.raised,borderColor:colors.accent},chipText:{fontSize:13,color:colors.text},
+  navigation:{flexDirection:'row',justifyContent:'space-between',flexWrap:'wrap',gap:8,marginVertical:20},nav:{minHeight:44,justifyContent:'center'},subtle:{color:colors.secondary,fontSize:editorialType.control},link:{color:colors.accent,fontSize:editorialType.control,lineHeight:20},
+  destination:{minHeight:46,justifyContent:'center',paddingHorizontal:18,borderRadius:radii.pill,backgroundColor:colors.background,borderWidth:1,borderColor:colors.controlBorder,alignSelf:'flex-start'},destinationText:{fontSize:editorialType.control,fontWeight:'600',color:colors.accent},
+  detailGuide:{flexDirection:'row',alignItems:'center',gap:18},guidePanel:{backgroundColor:'transparent',borderTopWidth:1,borderBottomWidth:1,borderColor:colors.border,paddingVertical:18,marginTop:18,gap:12},body:{fontSize:15,lineHeight:26,color:colors.secondary,marginBottom:12},tally:{flexDirection:'row',alignItems:'baseline',gap:8},resultCount:{fontSize:42,lineHeight:48},ownedTile:{flexDirection:'row',gap:10,alignItems:'center',padding:10,paddingRight:16,borderWidth:1,borderColor:colors.border,borderRadius:18},
+  rowMeta:{color:colors.muted,fontSize:editorialType.control,lineHeight:21},
+  eyebrow:{fontSize:editorialType.metadata,letterSpacing:0.65,color:colors.muted,marginBottom:4},subtitle:{fontSize:16,lineHeight:26,color:colors.secondary,marginBottom:20},note:{fontSize:editorialType.metadata,lineHeight:21,color:colors.muted},
+  primary:{alignSelf:'flex-start',minHeight:44,borderWidth:1,borderColor:colors.accent,backgroundColor:colors.accent,paddingVertical:10,paddingHorizontal:22,borderRadius:radii.pill,marginVertical:12},ownedButton:{backgroundColor:colors.accentSoft},ownedText:{color:colors.accent},primaryText:{fontSize:editorialType.control,color:colors.onAccent,fontWeight:'600'},
+  search:{minHeight:50,borderBottomWidth:1,borderColor:colors.controlBorder,fontSize:16,color:colors.text,backgroundColor:colors.background,marginTop:14},
+  filters:{gap:8,paddingVertical:18},chips:{flexDirection:'row',flexWrap:'wrap',gap:9,marginTop:15},chip:{minHeight:44,paddingHorizontal:15,paddingVertical:12,borderWidth:1,borderColor:colors.controlBorder,borderRadius:radii.pill,justifyContent:'center'},chipActive:{backgroundColor:colors.raised,borderColor:colors.accent},chipText:{fontSize:editorialType.control,color:colors.text},
   listMeta:{flexDirection:'row',flexWrap:'wrap',gap:10,justifyContent:'space-between',alignItems:'center',marginBottom:18},grid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',gap:12},
-  ingredient:{minHeight:136,flexDirection:'row',borderWidth:1,borderColor:colors.border,borderRadius:4,backgroundColor:colors.panel,alignItems:'center'},ingredientInfo:{flex:1,padding:15,flexDirection:'row',gap:14,alignItems:'center'},rowName:{color:colors.text,fontSize:18,lineHeight:26,fontFamily:serif,marginBottom:4},
-  addButton:{width:44,height:44,borderRadius:22,borderWidth:1,borderColor:colors.border,justifyContent:'center',alignItems:'center',marginRight:15},added:{backgroundColor:colors.accentDark,borderColor:colors.accent},addText:{fontSize:22,color:colors.accent},
-  more:{alignSelf:'center',padding:20,marginTop:16},section:{marginTop:30},sectionTitle:{fontFamily:serif,fontSize:23,lineHeight:32,color:colors.text,marginBottom:12},recipeRow:{paddingVertical:18,borderBottomWidth:1,borderBottomColor:colors.border,flexDirection:'row',alignItems:'center',gap:15},flex:{flex:1},source:{paddingVertical:12},
-  cocktailCard:{borderBottomWidth:1,borderColor:colors.border,borderRadius:0,overflow:'hidden',backgroundColor:'transparent'},cardCopy:{padding:17,gap:6},missing:{fontSize:13,lineHeight:21,color:colors.amber},empty:{color:colors.secondary,fontSize:14,lineHeight:24,paddingVertical:35},emptyPanel:{paddingVertical:35,maxWidth:500},emptyMark:{fontSize:44,color:colors.accent,marginBottom:20},storage:{fontSize:11,color:colors.muted,lineHeight:18,marginTop:32},
-  warningPanel:{borderWidth:1,borderColor:colors.amber,borderRadius:4,backgroundColor:colors.panel,padding:18,marginBottom:20},warningTitle:{color:colors.text,fontSize:16,fontWeight:'700'},warning:{color:colors.amber,fontSize:13,lineHeight:20,marginTop:7},retry:{alignSelf:'flex-start',minHeight:44,justifyContent:'center',paddingHorizontal:18,borderRadius:4,backgroundColor:colors.raised,borderWidth:1,borderColor:colors.accentDark,marginTop:14},retryText:{color:colors.accent,fontSize:13,fontWeight:'700'},
+  ingredient:{minHeight:113,flexDirection:'row',borderBottomWidth:1,borderColor:colors.border,alignItems:'center'},ingredientInfo:{flex:1,minWidth:0,paddingVertical:13,flexDirection:'row',gap:14,alignItems:'center'},rowName:{color:colors.text,fontSize:18,lineHeight:26,fontFamily:serif,marginBottom:4},
+  addButton:{width:44,height:44,borderRadius:22,borderWidth:1,borderColor:colors.controlBorder,justifyContent:'center',alignItems:'center',marginLeft:9},added:{backgroundColor:colors.accentSoft,borderColor:colors.accent},addText:{fontSize:22,color:colors.accent},
+  more:{alignSelf:'center',padding:20,marginTop:16},section:{marginTop:30},sectionTitle:{fontFamily:serif,fontSize:23,lineHeight:32,color:colors.text,marginBottom:12},recipeRow:{paddingVertical:18,borderBottomWidth:1,borderBottomColor:colors.border,flexDirection:'row',alignItems:'center',gap:15},flex:{flex:1,minWidth:0},source:{paddingVertical:12},
+  cocktailCard:{borderBottomWidth:1,borderColor:colors.border,borderRadius:0,overflow:'hidden',backgroundColor:'transparent'},cardCopy:{padding:17,gap:6},missing:{fontSize:13,lineHeight:21,color:colors.accent},empty:{color:colors.secondary,fontSize:14,lineHeight:24,paddingVertical:35},emptyPanel:{paddingVertical:35,maxWidth:500},emptyMark:{fontSize:44,color:colors.accent,marginBottom:20},storage:{fontSize:editorialType.metadata,color:colors.muted,lineHeight:18,marginTop:32},
+  warningPanel:{borderWidth:1,borderColor:colors.border,backgroundColor:colors.panel,padding:18,marginVertical:16},warningTitle:{color:colors.text,fontSize:16,fontWeight:'700'},warning:{color:colors.accent,fontSize:13,lineHeight:20,marginTop:7},retry:{alignSelf:'flex-start',minHeight:44,justifyContent:'center',paddingHorizontal:18,borderRadius:radii.pill,borderWidth:1,borderColor:colors.controlBorder,marginTop:14},retryText:{color:colors.accent,fontSize:editorialType.control,fontWeight:'700'},
 });

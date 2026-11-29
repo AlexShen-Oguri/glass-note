@@ -1,4 +1,4 @@
-import {CocktailOriginalName} from '../names/OriginalName';
+import {DrinkName} from '../names/OriginalName';
 import React, {useMemo, useState} from 'react';
 import {Link, useIsFocused} from 'expo-router';
 import {Platform, Pressable, StyleSheet, Text, View} from 'react-native';
@@ -24,7 +24,6 @@ export interface WaterfallProps {
   height?: number;
 }
 
-const TILE_HEIGHT = 216;
 const TILE_GAP = 12;
 
 function WaterfallTile({
@@ -67,13 +66,12 @@ function WaterfallTile({
     >
       <PhotoFrame
         asset={asset}
-        accent={cocktail.accent}
         locale={locale}
-        height={142}
+        thumbnail
         borderRadius={radii.medium}
       />
       <View style={styles.tileCopy}>
-        <Text style={styles.tileName} numberOfLines={1}>{cocktail.name[locale]}</Text><CocktailOriginalName cocktail={cocktail} locale={locale} numberOfLines={1} />
+        <DrinkName style={styles.tileName} cocktail={cocktail} locale={locale} numberOfLines={1}/>
         {asset && !isAiMedia(asset) ? (
           <Text style={styles.tileCredit} numberOfLines={1}>
             {isAiMedia(asset) ? t(locale, 'aiImage' as UiKey) : `${asset.author}${asset.license ? ` · ${asset.license}` : ''}`}
@@ -124,7 +122,7 @@ function MovingColumn({
   decorative: boolean;
   onCocktailPress?: (cocktail: Cocktail) => void;
 }) {
-  const distance = cocktails.length * (TILE_HEIGHT + TILE_GAP);
+  const [distance, setDistance] = useState(0);
 
   const renderSet = (clone: boolean) => cocktails.map((cocktail) => (
     <WaterfallTile
@@ -142,7 +140,7 @@ function MovingColumn({
   return (
     <View style={styles.column}>
       <WaterfallTrack {...{columnIndex, distance, paused, reduceMotion}}>
-        <View style={styles.trackSet}>{renderSet(false)}</View>
+        <View style={styles.trackSet} onLayout={event=>setDistance(event.nativeEvent.layout.height)}>{renderSet(false)}</View>
         <View style={styles.trackSet}>{renderSet(true)}</View>
       </WaterfallTrack>
     </View>
@@ -195,12 +193,12 @@ const styles = StyleSheet.create({
   columns: {flex: 1, flexDirection: 'row', gap: 12, transform: [{rotate: '-1.5deg'}], marginHorizontal: -8},
   column: {flex: 1, overflow: 'hidden'},
   trackSet: {gap: TILE_GAP, paddingBottom: TILE_GAP},
-  tileWrap: {height: TILE_HEIGHT},
-  tile: {height: TILE_HEIGHT, overflow: 'hidden', backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border, borderRadius: radii.medium},
+  tileWrap: {minWidth:0},
+  tile: {overflow:'hidden',backgroundColor:colors.panel,borderWidth:1,borderColor:colors.border,borderRadius:radii.medium},
   tilePressed: {opacity: 0.74},
   tileCopy: {height: 74, paddingHorizontal: 12, justifyContent: 'center'},
   tileName: {color: colors.text, fontFamily: serif, fontSize: 16},
-  tileCredit: {color: colors.muted, fontSize: 11, marginTop: 2},
-  topVeil: {position: 'absolute', left: 0, right: 0, top: 0, height: 38, backgroundColor: 'rgba(16,23,20,0.42)'},
-  bottomVeil: {position: 'absolute', left: 0, right: 0, bottom: 0, height: 44, backgroundColor: 'rgba(16,23,20,0.48)'},
+  tileCredit: {color: colors.muted, fontSize: 12, marginTop: 2},
+  topVeil: {position: 'absolute', left: 0, right: 0, top: 0, height: 38, backgroundColor: colors.paperVeil},
+  bottomVeil: {position: 'absolute', left: 0, right: 0, bottom: 0, height: 44, backgroundColor: colors.paperVeil},
 });

@@ -26,9 +26,9 @@ export function createDiscoverySessionStore(storage:()=>SessionStorage|null,seed
     }
     return clone(memory);
   };
-  return{read,advance(id:string):DiscoverySession{
-    if(!id.trim()||id.length>200)throw Error('invalid exploration id');
-    const previous=read();memory={seed:previous.round>=MAX_ROUND?seed():previous.seed,round:previous.round>=MAX_ROUND?0:previous.round+1,excludedExplorationCocktailIds:[id]};persist();return clone(memory);
+  return{read,advance(id?:string):DiscoverySession{
+    if(id!==undefined&&(!id.trim()||id.length>200))throw Error('invalid exploration id');
+    const previous=read();memory={seed:previous.round>=MAX_ROUND?seed():previous.seed,round:previous.round>=MAX_ROUND?0:previous.round+1,excludedExplorationCocktailIds:id?[id]:[]};persist();return clone(memory);
   }};
 }
 

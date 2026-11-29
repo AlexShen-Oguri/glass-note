@@ -12,6 +12,10 @@ const keys:ComparisonEvidenceKey[]=[
 test('bottle comparison copy is present for all eight locales',()=>{
   for(const locale of LOCALES){
     for(const key of keys)assert.ok(comparisonEvidenceText(locale,key,{abv:40,market:'UK'}).trim(),`${locale}:${key}`);
+    if(locale!=='en'){
+      assert.doesNotMatch(comparisonEvidenceText(locale,'catalogueAbv',{abv:40,market:'UK'}),/ABV/i,locale);
+      assert.doesNotMatch(comparisonEvidenceText(locale,'actualAbvUnknown'),/ABV/i,locale);
+    }
   }
 });
 

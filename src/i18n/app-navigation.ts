@@ -7,6 +7,7 @@ const text = {
   cabinet: ['Cabinet', '酒柜', 'Bar maison', 'Hausbar', 'Bar', '술장', '酒棚', 'Dispensa'],
   professional: ['Professional', '专业', 'Professionnel', 'Profi', 'Profesional', '전문', 'プロ', 'Professionale'],
   my: ['My notes', '我的', 'Mes notes', 'Meine Notizen', 'Mis notas', '내 기록', 'マイノート', 'Le mie note'],
+  searchRecipes: ['Search recipes', '搜索配方', 'Rechercher des recettes', 'Rezepte suchen', 'Buscar recetas', '레시피 검색', 'レシピを検索', 'Cerca ricette'],
   primaryNavigation: ['Primary navigation', '主导航', 'Navigation principale', 'Hauptnavigation', 'Navegación principal', '주요 탐색', 'メインナビゲーション', 'Navigazione principale'],
   professionalEyebrow: ['Professional workspace', '专业工作区', 'Espace professionnel', 'Profi-Arbeitsbereich', 'Espacio profesional', '전문 작업 공간', 'プロ向けワークスペース', 'Area professionale'],
   professionalIntro: [
@@ -37,6 +38,8 @@ const text = {
     'あとで見返すために保存した、出典ごとのレシピです。', 'Le versioni esatte delle fonti salvate per dopo.',
   ],
   preferences: ['Preferences', '偏好设置', 'Préférences', 'Einstellungen', 'Preferencias', '환경설정', '設定', 'Preferenze'],
+  workbench: ['Workbench', '工作台', 'Atelier', 'Arbeitsbereich', 'Mesa de trabajo', '작업 공간', '作業台', 'Banco di lavoro'],
+  dataSettings: ['Data & settings', '数据与设置', 'Données et réglages', 'Daten und Einstellungen', 'Datos y ajustes', '데이터 및 설정', 'データと設定', 'Dati e impostazioni'],
   preferencesDescription: [
     'Language, units and motion apply throughout the app. Change them with the controls above.',
     '语言、单位与动态偏好会应用到整个应用；可用上方控件随时调整。',

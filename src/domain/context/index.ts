@@ -1,6 +1,6 @@
 import type {Catalogue, RecipeVersion, SearchQuery} from '../contracts';
 import {searchCocktails} from '../search';
-import {rankWithTaste, validateTasteState, type TasteState} from '../taste';
+import {prepareTasteRanking, type TasteRanker, type TasteState} from '../taste';
 import {
   CONTEXT_REASONS,
   OCCASIONS,
@@ -33,22 +33,30 @@ export function normalizeContextSelection(value: ContextSelection): ContextSelec
 }
 
 export function rankForContext(
-  catalogue: Catalogue,
+  sourceCatalogue: Catalogue,
   query: SearchQuery,
   taste: TasteState,
   selectionValue: ContextSelection,
   evidence: readonly ContextEvidence[],
+  availableVersionIds?: ReadonlySet<string>,
+  rankTaste: TasteRanker = prepareTasteRanking(sourceCatalogue, taste),
 ): ContextResult[] {
+  const catalogue = availableVersionIds ? {
+    ...sourceCatalogue,
+    cocktails: sourceCatalogue.cocktails.map(cocktail => ({
+      ...cocktail,
+      versionIds: cocktail.versionIds.filter(id => availableVersionIds.has(id)),
+    })),
+  } : sourceCatalogue;
   const selection = normalizeContextSelection(selectionValue);
   if (!selection.occasion && !selection.season) {
-    return rankWithTaste(catalogue, query, taste).map((result) => ({
+    return rankTaste(searchCocktails(catalogue, query)).map((result) => ({
       ...result,
       contextReasons: [],
       contextScore: 0,
     }));
   }
 
-  const validatedTaste = validateTasteState(taste);
   const searched = searchCocktails(catalogue, query);
   const cocktails = indexFirst(catalogue.cocktails);
   const versions = indexFirst(catalogue.versions);
@@ -94,7 +102,7 @@ export function rankForContext(
         }];
       });
     const tierCatalogue: Catalogue = {...catalogue, cocktails: tierCocktails};
-    const tasteRanked = rankWithTaste(tierCatalogue, query, validatedTaste);
+    const tasteRanked = rankTaste(searchCocktails(tierCatalogue, query));
 
     for (const tasteResult of tasteRanked) {
       const searchedResult = searchedByCocktail.get(tasteResult.cocktailId);

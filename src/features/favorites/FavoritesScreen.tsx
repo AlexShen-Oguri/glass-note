@@ -1,13 +1,16 @@
+import {PageHeader} from '../navigation/Heading';
+import {DrinkCard} from '../workspace/editorial';
+import {FavoriteListCover} from './FavoriteListCover';
+import {PageTabs} from '../workspace/controls';
 import {motionData} from '../motion/attributes';
 import {MotionModal} from '../motion/primitives';
-import {recipeDisplayName} from '../../content/localization/display';
-import {CocktailOriginalName} from '../names/OriginalName';
+import {DrinkName} from '../names/OriginalName';
 import {plainVersionLabel} from '../recipe/versionLabel';
 import React, {useEffect, useMemo, useState} from 'react';
-import {Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
+import {KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {router, useLocalSearchParams} from 'expo-router';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import type {FavoriteList, FavoriteListMutationResult} from '../../domain/favorites';
+import type {FavoriteList} from '../../domain/favorites';
 import type {Locale} from '../../domain/contracts';
 import {catalogue} from '../../content/catalogue';
 import {matchVersion} from '../../domain/search';
@@ -18,8 +21,8 @@ import {t} from '../../i18n/ui';
 import {media} from '../../media';
 import {useApp} from '../../platform/AppProvider';
 import {useFavorites} from '../../platform/FavoritesProvider';
-import {colors, radii} from '../../theme/tokens';
-import {BrandToolbar, PhotoFrame, serif} from '../discovery/components';
+import {colors, editorialLayout, editorialType} from '../../theme/tokens';
+import {PhotoFrame, serif, useViewport} from '../discovery/components';
 import {useMotionEnabled} from '../motion';
 import {FavoriteButton} from './FavoriteButton';
 import {FavoriteListDetail} from './FavoriteListDetail';
@@ -93,9 +96,9 @@ function CreateListModal({locale, visible, favorites, onClose, onCreated}: {loca
             <Text style={styles.fieldLabel}>{favoriteListText(locale, 'nameLabel')}</Text>
             <TextInput accessibilityLabel={favoriteListText(locale, 'nameLabel')} value={pending?.name ?? name} onChangeText={setName} editable={!pending && !busy && !saving} placeholder={favoriteListText(locale, 'namePlaceholder')} placeholderTextColor={colors.muted} maxLength={100} autoFocus style={styles.nameInput} />
             {failedWrite ? <Text style={styles.modalHint}>{favoriteListText(locale, 'saveFailed')}</Text> : null}
-            <View style={styles.modalActions}>
-              <Pressable accessibilityRole="button" disabled={!((pending?.name ?? name).trim()) || busy || saving} onPress={failedWrite ? () => void retryPendingWrite() : () => void create()} style={[styles.primaryButton, (!((pending?.name ?? name).trim()) || busy || saving) && {opacity: 0.5}]}><Text style={styles.primaryButtonText}>{busy || saving ? favoriteListText(locale, 'saving') : pending ? favoriteListText(locale, 'retry') : favoriteListText(locale, 'createList')}</Text></Pressable>
-              <Pressable accessibilityRole="button" disabled={busy} onPress={close} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{favoriteListText(locale, 'cancel')}</Text></Pressable>
+            <View testID="favorite-modal-actions" style={styles.modalActions}>
+              <Pressable accessibilityRole="button" disabled={!((pending?.name ?? name).trim()) || busy || saving} onPress={failedWrite ? () => void retryPendingWrite() : () => void create()} style={[styles.primaryButton, styles.modalAction, (!((pending?.name ?? name).trim()) || busy || saving) && {opacity: 0.5}]}><Text style={styles.primaryButtonText}>{busy || saving ? favoriteListText(locale, 'saving') : pending ? favoriteListText(locale, 'retry') : favoriteListText(locale, 'createList')}</Text></Pressable>
+              <Pressable accessibilityRole="button" disabled={busy} onPress={close} style={[styles.secondaryButton,styles.modalAction]}><Text style={styles.secondaryButtonText}>{favoriteListText(locale, 'cancel')}</Text></Pressable>
             </View>
             {feedback ? <Text accessibilityRole={feedback.kind === 'error' ? 'alert' : 'text'} style={feedback.kind === 'error' ? styles.errorText : styles.statusText}>{feedback.text}</Text> : null}
           </>}
@@ -108,9 +111,12 @@ function CreateListModal({locale, visible, favorites, onClose, onCreated}: {loca
 
 export default function FavoritesScreen() {
   const app = useApp();
+  const {width}=useViewport();
+  const columns=width<=editorialLayout.phoneMax?2:width<1200?3:4;
+  const grid={gridTemplateColumns:`repeat(${columns}, minmax(0, 1fr))`} as never;
   const {locale, unit} = app;
   const favorites = useFavorites();
-  const {versionIds, unknownVersionIds, lists, hydrated, storageAvailable, error, retry, saving} = favorites;
+  const {versionIds, unknownVersionIds, lists, hydrated, storageAvailable, error, retry} = favorites;
   const params = useLocalSearchParams<{listId?: string | string[]; tab?: string}>();
   const selectedListId = (Array.isArray(params.listId) ? params.listId[0] : params.listId) || null;
   const tab = selectedListId || params.tab === 'lists' ? 'lists' : 'favorites';
@@ -153,20 +159,26 @@ export default function FavoritesScreen() {
     setSelectedListCache(lists.find((list) => list.id === id) ?? null);
   };
 
-  return <SafeAreaView style={screenStyles.screen} edges={['top']}>
-    <ScrollView contentContainerStyle={screenStyles.page} keyboardShouldPersistTaps="handled">
+  return <SafeAreaView style={screenStyles.screen} edges={[]}>
+    <ScrollView contentContainerStyle={[screenStyles.page,{paddingHorizontal:width<=760?20:width<1200?32:64}]} keyboardShouldPersistTaps="handled">
       <View style={screenStyles.shell}>
-        <BrandToolbar {...app} />
         <Pressable accessibilityRole="link" onPress={() => router.replace('/discover' as never)} style={screenStyles.back}><Text style={screenStyles.link}>← {copy.browse}</Text></Pressable>
-        <View style={screenStyles.heading}>
-          <Text style={screenStyles.eyebrow}>{copy.local}</Text>
-          <Text style={screenStyles.title}>{copy.title}</Text>
-          <Text style={screenStyles.subtitle}>{tab === 'lists' ? favoriteListText(locale, 'listIntro') : copy.subtitle}</Text>
-        </View>
-        <View accessibilityRole="tablist" style={styles.tabs}>
-          <Pressable accessibilityRole="tab" accessibilityState={{selected: tab === 'favorites'}} onPress={() => {router.setParams({tab: 'favorites', listId: ''}); setSelectedListCache(null);}} style={[styles.tab, tab === 'favorites' && styles.tabActive]}><Text style={[styles.tabText, tab === 'favorites' && styles.tabTextActive]}>{favoriteListText(locale, 'favoritesTab')} {hydrated ? `(${versionIds.length + unknownVersionIds.length})` : ''}</Text></Pressable>
-          <Pressable accessibilityRole="tab" accessibilityState={{selected: tab === 'lists'}} onPress={() => setTab('lists')} style={[styles.tab, tab === 'lists' && styles.tabActive]}><Text style={[styles.tabText, tab === 'lists' && styles.tabTextActive]}>{favoriteListText(locale, 'listsTab')} {hydrated ? `(${lists.length})` : ''}</Text></Pressable>
-        </View>
+        <PageHeader latinTitle="Saved Glasses" localTitle={copy.title} locale={locale} subtitle={tab==='lists'?favoriteListText(locale,'listIntro'):copy.subtitle}/>
+        <PageTabs
+          items={[
+            {key: 'favorites', label: favoriteListText(locale, 'favoritesTab') + (hydrated ? ` (${versionIds.length + unknownVersionIds.length})` : '')},
+            {key: 'lists', label: favoriteListText(locale, 'listsTab') + (hydrated ? ` (${lists.length})` : '')},
+          ] as const}
+          selected={tab}
+          onSelect={next => {
+            if (next === 'lists') setTab(next);
+            else {
+              router.setParams({tab: 'favorites', listId: ''});
+              setSelectedListCache(null);
+            }
+          }}
+          style={screenStyles.tabSpacing}
+        />
         {!storageAvailable && <View accessibilityRole="alert" style={styles.alertPanel}>
           <Text style={styles.alertTitle}>{persistenceText(locale, error === 'read' ? 'readTitle' : 'writeTitle')}</Text>
           <Text style={styles.alertText}>{persistenceText(locale, error === 'read' ? 'favoritesRead' : 'favoritesWrite')}</Text>
@@ -177,19 +189,17 @@ export default function FavoritesScreen() {
           <TextInput accessibilityLabel={copy.search} placeholder={copy.search} placeholderTextColor={colors.muted} value={text} onChangeText={setText} autoCorrect={false} autoCapitalize="none" style={styles.search} />
           {!favoriteGroups.length && versionIds.length === 0 && unknownVersionIds.length === 0 ? <View style={styles.emptyPanel}><Text style={styles.emptyTitle}>{copy.empty}</Text><Text style={styles.emptyHint}>{copy.emptyHint}</Text><Pressable accessibilityRole="link" onPress={() => router.push('/discover' as never)} style={[styles.primaryButton, {alignSelf: 'flex-start', marginTop: 18}]}><Text style={styles.primaryButtonText}>{copy.browse} ↗</Text></Pressable></View> : null}
           {!favoriteGroups.length && (versionIds.length > 0 || unknownVersionIds.length > 0) ? <Text style={styles.emptyHint}>{copy.noMatch}</Text> : null}
-          <View style={screenStyles.favoriteStack}>{favoriteGroups.map(({cocktail, versions}) => <View key={cocktail.id} style={screenStyles.favoriteCard}>
-            <View style={screenStyles.favoriteHeader}>
-              <View style={screenStyles.favoritePhoto}><PhotoFrame asset={media[cocktail.id]} accent={cocktail.accent} locale={locale} height={120} preserveAspect borderRadius={12} /></View>
-              <View style={screenStyles.favoriteCopy}><Text style={screenStyles.cardTitle}>{localize(cocktail.name, locale)}</Text><CocktailOriginalName cocktail={cocktail} locale={locale} /><Text style={screenStyles.cardMeta}>{versions.length} {favoriteListText(locale, 'versionCount')}</Text></View>
-            </View>
+          <View style={[screenStyles.grid,grid]}>{favoriteGroups.map(({cocktail, versions}) => <DrinkCard key={cocktail.id}
+            style={screenStyles.favoriteCard} photo={<PhotoFrame asset={media[cocktail.id]} locale={locale} thumbnail borderRadius={0}/>}>
+            <DrinkName style={screenStyles.cardTitle} cocktail={cocktail} locale={locale}/>
             <View style={screenStyles.versionStack}>{versions.map((version) => <View key={version.id} style={screenStyles.versionRow}>
-              <View style={screenStyles.versionText}><Text style={screenStyles.versionTitle}>{plainVersionLabel(version.id, locale)}</Text></View>
+              <View style={screenStyles.versionText}><Text style={screenStyles.versionTitle} numberOfLines={1}>{plainVersionLabel(version.id, locale)}</Text></View>
               <View style={screenStyles.versionActions}><Pressable accessibilityRole="link" accessibilityLabel={`${localize(cocktail.name, locale)}. ${plainVersionLabel(version.id, locale)}. ${t(locale, 'viewRecipe')}`} onPress={() => router.push({pathname: '/cocktails/[id]', params: {id: cocktail.id, version: version.id, from: 'favorites'}} as never)} style={styles.quietButton}><Text style={styles.quietButtonText}>{t(locale, 'viewRecipe')} ↗</Text></Pressable><FavoriteButton versionId={version.id} locale={locale} compact /></View>
             </View>)}</View>
-          </View>)}</View>
+          </DrinkCard>)}</View>
         </View> : selectedList ? <FavoriteListDetail list={selectedList} locale={locale} unit={unit} onBack={() => {setSelectedListId(null); setSelectedListCache(null);}} onDeleted={() => {setSelectedListId(null); setSelectedListCache(null);}} /> : <View>
           <View style={styles.toolbarRow}><View style={{flex: 1}} /><Pressable accessibilityRole="button" onPress={() => setCreateOpen(true)} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{favoriteListText(locale, 'newList')}</Text></Pressable></View>
-          {!lists.length ? <View style={styles.emptyPanel}><Text style={styles.emptyTitle}>{favoriteListText(locale, 'emptyLists')}</Text><Text style={styles.emptyHint}>{favoriteListText(locale, 'emptyListsHint')}</Text></View> : <View style={styles.listStack}>{lists.map((list) => <Pressable key={list.id} accessibilityRole="button" onPress={() => selectList(list.id)} style={({pressed}) => [styles.listCard, pressed && styles.listCardPress]}><View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:12}}>{[...new Map(list.items.map(item=>[item.cocktailId,item])).values()].slice(0,4).map(item=>{const asset=media[item.cocktailId];return asset?<Image key={item.cocktailId} source={{uri:asset.thumbnailUri??asset.uri}} accessibilityLabel={recipeDisplayName(item.recipe,locale)} style={{width:52,height:64,borderRadius:10}}/>:null;})}</View><Text style={styles.listName}>{list.name}</Text><Text style={styles.listMeta}>{countDrinks(list)} {favoriteListText(locale, 'drinkCount')} · {list.items.length} {favoriteListText(locale, 'versionCount')}</Text><Text style={styles.listArrow}>→</Text></Pressable>)}</View>}
+          {!lists.length ? <View style={styles.emptyPanel}><Text style={styles.emptyTitle}>{favoriteListText(locale, 'emptyLists')}</Text><Text style={styles.emptyHint}>{favoriteListText(locale, 'emptyListsHint')}</Text></View> : <View style={[screenStyles.grid,grid]}>{lists.map((list) => <Pressable key={list.id} accessibilityRole="button" onPress={() => selectList(list.id)} style={({pressed}) => [styles.listCard, pressed && styles.listCardPress]}><FavoriteListCover list={list}/><Text style={styles.listName}>{list.name}</Text><Text style={styles.listMeta}>{countDrinks(list)} {favoriteListText(locale, 'drinkCount')} · {list.items.length} {favoriteListText(locale, 'versionCount')}</Text><Text style={styles.listArrow}>→</Text></Pressable>)}</View>}
         </View>}
       </View>
     </ScrollView>
@@ -198,7 +208,17 @@ export default function FavoritesScreen() {
 }
 
 const screenStyles = StyleSheet.create({
-  screen: {flex: 1, backgroundColor: 'transparent'}, page: {minHeight: '100%', paddingHorizontal: 18, paddingBottom: 70}, shell: {width: '100%', maxWidth: 1080, alignSelf: 'center'}, back: {minHeight: 44, justifyContent: 'center'}, link: {color: colors.accent, fontSize: 13}, heading: {paddingTop: 32, paddingBottom: 26}, eyebrow: {color: colors.accent, fontSize: 12}, title: {fontFamily: serif, fontSize: 38, lineHeight: 48, color: colors.text, marginTop: 12}, subtitle: {color: colors.secondary, fontSize: 15, lineHeight: 23, marginTop: 8}, favoriteStack: {gap: 12}, favoriteCard: {borderWidth: 1, borderColor: colors.border, borderRadius: radii.medium, backgroundColor: colors.panel, padding: 12, gap: 10}, favoriteHeader: {flexDirection: 'row', gap: 14, alignItems: 'center'}, favoritePhoto: {width: 154, maxWidth: '32%'}, favoriteCopy: {flex: 1, gap: 7}, cardTitle: {fontFamily: serif, color: colors.text, fontSize: 23, lineHeight: 29}, cardMeta: {color: colors.muted, fontSize: 12}, versionStack: {gap: 0}, versionRow: {borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 9, paddingBottom: 2, flexDirection: 'row', alignItems: 'center', gap: 8}, versionText: {flex: 1, minWidth: 0}, versionTitle: {color: colors.text, fontSize: 14, lineHeight: 20, fontWeight: '700'}, source: {color: colors.secondary, fontSize: 12, lineHeight: 18, marginTop: 3}, versionActions: {flexDirection: 'row', alignItems: 'center', gap: 4},
+  tabSpacing:{marginBottom:24},
+  screen:{flex:1,backgroundColor:'transparent'},page:{minHeight:'100%',paddingBottom:70},
+  shell:{width:'100%',maxWidth:1312,alignSelf:'center'},back:{minHeight:44,justifyContent:'center',alignSelf:'flex-start'},
+  link:{color:colors.accent,fontSize:editorialType.control},
+  subtitle:{color:colors.secondary,fontSize:editorialType.body,lineHeight:23,marginTop:8},
+  grid:{display:'grid',columnGap:16,rowGap:28,alignItems:'start'} as never,
+  favoriteCard:{borderBottomWidth:1,borderColor:colors.border},
+  cardTitle:{fontFamily:serif,color:colors.text,fontSize:23,lineHeight:29},
+  versionStack:{gap:0},versionRow:{borderTopWidth:1,borderTopColor:colors.border,paddingTop:9,gap:4},
+  versionText:{minWidth:0},versionTitle:{color:colors.text,fontSize:editorialType.dataLabel,lineHeight:20},
+  versionActions:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap'},
 });
 
 const modalFrame = StyleSheet.create({center: {flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center', zIndex: 1, position: 'relative'}});

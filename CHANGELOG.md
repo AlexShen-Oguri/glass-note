@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.2.0 (2026-11-29)
+
+- Open the featured recipe from the daily cover on the home page. All 367 cocktails have new daylight illustrations, and the daily edition draws from 29 reviewed covers.
+- Follow the new paper, ink and ultramarine layout through discovery, recipes, the cupboard, saved lists, notes and the professional workspace. Phone layouts use bottom tabs.
+- See the closest drink preview update as you select tastes, with a photo transition into recommendations and faster choices when you have a large taste history.
+- Keep the desktop filter you are using in view. When resuming a batch, use its saved material rules, and show stock quantities for the matching bottle in the cupboard.
+
 ## 1.1.0 (2026-11-16)
 
 - Plan one or two cupboard additions by how many new drinks they unlock or how closely those drinks match your saved taste. Group interchangeable pure spirits for everyday matching, with distinct entries for flavoured and prepared ingredients.

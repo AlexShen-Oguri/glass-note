@@ -19,4 +19,4 @@ export function ProgressOrbit({step}: {step: number}) {
   }, {scope: dot, dependencies: [step, enabled, width]});
   return <View ref={dot} pointerEvents="none" accessible={false} {...motionData({motionProgress: ''})} style={styles.dot} />;
 }
-const styles = StyleSheet.create({dot: {position: 'absolute', top: -3, left: 0, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.amber}});
+const styles = StyleSheet.create({dot: {position: 'absolute', top: -3, left: 0, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accent}});

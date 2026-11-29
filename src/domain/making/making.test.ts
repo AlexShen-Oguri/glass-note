@@ -15,6 +15,7 @@ import {
   rankSingleItemUnlocks,
   recipeFingerprint,
   recipeSnapshot,
+  resolveMakingSteps,
   rowId,
   scaleRecipe,
   updateSession,
@@ -252,4 +253,16 @@ test('catalogue index annotations do not invalidate personal snapshots or their 
   assert.equal(annotated.mixingMethods.length,1,'snapshot creation must not mutate the public index');
   const session=createSession(before,'existing-session',NOW);
   assert.doesNotThrow(()=>validateMakingState(state({sessions:[session]})));
+});
+
+
+test('historical making steps keep the validated snapshot axis in every language',()=>{
+  const v=version('v','drink',[{ingredientId:'gin',amount:30,unit:'ml'}]);
+  v.steps={...v.steps,en:['Mix','Strain'],zh:['混合'],ja:['混ぜる','こす','飾る']};
+  const recipe=recipeSnapshot(catalogue([v]),v.id)!;
+  const saved=updateSession(createSession(recipe,'partial-translation',NOW),{stepIndex:1},LATER);
+  assert.equal(validateMakingState(state({sessions:[saved]})).sessions[0]!.stepIndex,1);
+  assert.deepEqual(resolveMakingSteps(saved.recipe.version.steps,'zh'),['混合','Strain','飾る']);
+  assert.deepEqual(resolveMakingSteps(saved.recipe.version.steps,'en'),['Mix','Strain','飾る']);
+  assert.deepEqual(resolveMakingSteps(saved.recipe.version.steps,'ja'),['混ぜる','こす','飾る']);
 });

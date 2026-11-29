@@ -1,6 +1,6 @@
 import React,{useMemo,useState} from 'react';
 import {router} from 'expo-router';
-import {StyleSheet,Text,View} from 'react-native';
+import {Text,View} from 'react-native';
 import {bottles} from '../../content/bottles';
 import {catalogue} from '../../content/catalogue';
 import type {Locale} from '../../domain/contracts';
@@ -12,7 +12,7 @@ import {useBottles} from '../../platform/BottleProvider';
 import {usePantry} from '../../platform/PantryProvider';
 import {useShopping} from '../../platform/ShoppingProvider';
 import {makingStyles as s} from '../making/styles';
-import {Action} from '../making/ui';
+import {Button} from '../workspace/controls';
 
 export function RecipeShoppingAction({versionId,locale}:{versionId:string;locale:Locale}){
   const shopping=useShopping(),pantry=usePantry(),owned=useBottles();
@@ -37,10 +37,8 @@ export function RecipeShoppingAction({versionId,locale}:{versionId:string;locale
   const label=shoppingText(locale,busy||shopping.saving?'saving':confirmed?'saved':'addVersion');
   const showError=error&&!confirmed||Boolean(shopping.error||sourceReadFailed||sourceWriteFailed);
   return <View testID={`shopping-action-${versionId}`} style={{gap:8,minWidth:0}}>
-    <Action style={styles.button} label={label} disabled={!recipe||selected||!ready||busy||shopping.saving||shopping.purchasing} onPress={()=>void add()}/>
-    {confirmed?<Action style={styles.button} label={shoppingText(locale,'title')} onPress={()=>router.push({pathname:'/pantry',params:{tab:'shopping'}} as never)}/>:null}
-    {showError?<><Text accessibilityRole="alert" style={s.statusMissing}>{shoppingText(locale,shopping.error==='read'||sourceReadFailed?'readError':'writeError')}</Text><Action style={styles.button} label={shoppingText(locale,busy?'saving':'retry')} disabled={busy} onPress={()=>void retry()}/></>:null}
+    <Button pill label={label} disabled={!recipe||selected||!ready||busy||shopping.saving||shopping.purchasing} onPress={()=>void add()}/>
+    {confirmed?<Button pill label={shoppingText(locale,'title')} onPress={()=>router.push({pathname:'/pantry',params:{tab:'shopping'}} as never)}/>:null}
+    {showError?<><Text accessibilityRole="alert" style={s.statusMissing}>{shoppingText(locale,shopping.error==='read'||sourceReadFailed?'readError':'writeError')}</Text><Button pill label={shoppingText(locale,busy?'saving':'retry')} disabled={busy} onPress={()=>void retry()}/></>:null}
   </View>;
 }
-
-const styles=StyleSheet.create({button:{alignSelf:'stretch',minHeight:50}});

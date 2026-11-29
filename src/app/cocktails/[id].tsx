@@ -10,7 +10,7 @@ export function generateStaticParams() {
   return catalogue.cocktails.map(cocktail => ({id:cocktail.id}));
 }
 export default function RecipeRoute() {
-  const params = useLocalSearchParams<{id?: string | string[]; version?: string | string[]; from?: string | string[]; listId?: string | string[]}>();
+  const params = useLocalSearchParams<{id?: string | string[]; version?: string | string[]; from?: string | string[]; listId?: string | string[]; cover?: string}>();
   const listId = (Array.isArray(params.listId) ? params.listId[0] : params.listId) || undefined;
   const {id, version, from} = parseRecipeRouteParams(params);
   const [queryReady, setQueryReady] = useState(false);
@@ -18,5 +18,5 @@ export default function RecipeRoute() {
   // Static HTML cannot know query parameters. Keep the first hydration frame
   // neutral instead of briefly showing another source's recipe and actions.
   if (!queryReady) return <View style={{flex: 1, justifyContent: 'center'}}><ActivityIndicator color={colors.accent} /></View>;
-  return <RecipeScreen cocktailId={id} versionId={version} from={from} listId={listId} />;
+  return <RecipeScreen cocktailId={id} versionId={version} from={from} listId={listId} fromCover={from === "welcome" && params.cover === "1"} />;
 }

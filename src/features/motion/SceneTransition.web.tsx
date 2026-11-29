@@ -5,12 +5,10 @@ import {captureTitleDeparture,settleTitleDeparture} from './TitleDeparture.web';
 import type {SceneOptions} from './SceneTransition';
 
 type Run=(commit:()=>void,options?:SceneOptions)=>void;
-type GlassReveal=(outgoing:HTMLElement,results:HTMLElement,onResults:()=>void,onComplete:()=>void)=>()=>void;
-const Context=createContext<{run:Run;glass:React.MutableRefObject<GlassReveal|null>}>({run:commit=>commit(),glass:{current:null}});
+const Context=createContext<{run:Run}>({run:commit=>commit()});
 /** 4188 commits immediately. Presentation hands old title pixels to the new scene. */
 export function SceneTransitionProvider({children}:{children:React.ReactNode}){
   const status=useMotionStatus(),enabled=useRef(status.enabled),lastAction=useRef(-Infinity),replay=useRef(false);
-  const glass=useRef<GlassReveal|null>(null);
   enabled.current=status.enabled;
   const run=useCallback<Run>((commit,{direction=1,kind='page',automatic=false}={})=>{
     // Only repeated user navigation is throttled. A successful persistence
@@ -40,7 +38,6 @@ export function SceneTransitionProvider({children}:{children:React.ReactNode}){
     return ()=>{document.removeEventListener('click',click,true);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('resize',settle);settle();};
   },[run]);
   useEffect(()=>{if(status.ready&&!status.enabled){settleTitleDeparture();settleHandoff();releaseHandoff();}},[status.ready,status.enabled]);
-  return <Context.Provider value={{run,glass}}>{children}</Context.Provider>;
+  return <Context.Provider value={{run}}>{children}</Context.Provider>;
 }
 export function useSceneTransition(){return {run:useContext(Context).run};}
-export function useGlassReveal(){return useContext(Context).glass;}

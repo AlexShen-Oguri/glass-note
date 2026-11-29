@@ -1,3 +1,4 @@
+import {availableDiscoveryResults} from '../discovery/available-results';
 import type {Catalogue, Flavour, RecipeVersion, SearchQuery, Taste} from '../contracts';
 import {recipeFingerprint, recipeSnapshot} from '../making';
 import {searchCocktails} from '../search';
@@ -48,7 +49,7 @@ export function scoreTasteVersions(catalogue:Catalogue,stateValue:TasteState):Ta
   return{status:personalized?'personalized':'cold-start',versions,diagnostics};
 }
 
-export interface DiscoveryOptions {seed:string;limit?:number;excludeExplorationCocktailIds?:readonly string[]}
+export interface DiscoveryOptions {seed:string;limit?:number;excludeExplorationCocktailIds?:readonly string[];excludeCocktailId?:string;availableVersionIds?:ReadonlySet<string>;coldStartRound?:number}
 
 const FLAVOURS:readonly Flavour[]=['citrus','fruit','floral','herbal','spice','coffee'];
 const TASTES:readonly Taste[]=['sour','sweet','bitter','dry','creamy','refreshing'];
@@ -72,13 +73,17 @@ export function recommendDiscovery(catalogue:Catalogue,query:SearchQuery,stateVa
   const {posterior,training,personalized,byVersion,latest}=prepared;
   const experienced=new Set(latest.map(entry=>entry.recipe.version.cocktailId));
   const candidates:Candidate[]=[];
-  const searched=searchCocktails(catalogue,query);
-  for(const result of searched)for(const id of result.versionIds){
+  const matches=searchCocktails(catalogue,query).filter(result=>result.cocktailId!==options.excludeCocktailId);
+  const searched=options.availableVersionIds?availableDiscoveryResults(matches,options.availableVersionIds):matches;
+  const limit=Number.isFinite(options.limit)?Math.max(0,Math.min(24,Math.floor(options.limit!))):6;
+  const coldRound=options.coldStartRound??0;
+  const start=limit&&searched.length>limit ? coldRound*limit%searched.length : 0;
+  const pool=!personalized&&start>0 ? [...searched.slice(start),...searched.slice(0,start)].slice(0,limit) : searched;
+  for(const result of pool)for(const id of result.versionIds){
     const version=byVersion.get(id);if(!version)continue;
     candidates.push({...scoreVersion(catalogue,version,prepared),cocktailId:result.cocktailId,versionIds:result.versionIds,defaultVersion:id===result.selectedVersionId});
   }
   diagnostics.candidateCount=searched.length;
-  const limit=Number.isFinite(options.limit)?Math.max(0,Math.min(24,Math.floor(options.limit!))):6;
   const selected:Candidate[]=[];
   const items:DiscoveryRecommendation[]=[];
   const hasSpace=searched.length>=limit&&limit>1;

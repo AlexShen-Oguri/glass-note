@@ -14,14 +14,14 @@ async function fixture(t) {
   return root;
 }
 const loadReport = async root => JSON.parse(await readFile(path.join(root, 'artifacts/validation-latest.json'), 'utf8'));
-const successful = ['typecheck', 'test', 'web', 'browser'].map(name => [name, ['-e', 'process.exit(0)']]);
+const successful = ['typecheck', 'lint', 'test', 'web', 'browser'].map(name => [name, ['-e', 'process.exit(0)']]);
 
 test('validation binds successful checks to unchanged real files and releases lock', async t => {
   const root = await fixture(t);
   const result = await runValidation({root, steps: successful, quiet: true});
   assert.equal(result.status, 'passed');
   assert.equal(result.source.digest, result.sourceAfter.digest);
-  assert.equal(result.steps.length, 4);
+  assert.equal(result.steps.length, 5);
   assert.deepEqual(await loadReport(root), result);
   await assert.rejects(access(path.join(root, 'artifacts/workflow/validation.lock')), {code: 'ENOENT'});
 });

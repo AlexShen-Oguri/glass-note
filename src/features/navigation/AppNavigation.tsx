@@ -7,8 +7,11 @@ import type {PrimaryNavigationSection} from '../../domain/discovery/navigation-s
 import {primarySectionForPath, shouldShowPrimaryNavigation} from '../../domain/discovery/navigation-state';
 import {appNavigationText, type AppNavigationKey} from '../../i18n/app-navigation';
 import {useApp} from '../../platform/AppProvider';
-import {colors} from '../../theme/tokens';
-import {useViewport} from '../discovery/components';
+import {colors, editorialLayout, editorialType, radii, typography} from '../../theme/tokens';
+import {BrandLockup, BrandMark} from '../brand/BrandIdentity';
+import {focusDiscoverySearch, useViewport} from '../discovery/components';
+import {NavigationIcon} from './NavigationIcon';
+import {NavigationPreferences} from './NavigationPreferences';
 
 interface NavigationItem {
   key: PrimaryNavigationSection;
@@ -23,77 +26,115 @@ const items: readonly NavigationItem[] = [
   {key: 'my', labelKey: 'my', href: '/my'},
 ];
 
-export function AppNavigation() {
+function PrimaryLinks({phone, condensed, selected, pathname}: {
+  phone: boolean;
+  condensed?: boolean;
+  selected: PrimaryNavigationSection | null;
+  pathname: string;
+}) {
+  const {locale} = useApp();
+  return (
+    <View role="navigation" accessibilityLabel={appNavigationText(locale, 'primaryNavigation')}
+      style={[styles.links, phone ? styles.tabBar : styles.mastheadLinks, condensed && styles.condensedLinks]}>
+      {items.map(item => {
+        const active = item.key === selected;
+        const label = appNavigationText(locale, item.labelKey);
+        return (
+          <Link key={item.key} href={item.href} asChild>
+            <Pressable accessibilityRole="link" accessibilityLabel={label}
+              accessibilityState={Platform.OS === 'web' ? undefined : {selected: active}}
+              aria-current={active ? pathname === item.href ? 'page' : 'location' : undefined}
+              style={StyleSheet.flatten([styles.item, phone ? styles.tab : styles.mastheadItem])}>
+              {phone && <NavigationIcon name={item.key} active={active} />}
+              <Text numberOfLines={phone ? 2 : 1} style={[styles.label, phone ? styles.tabLabel : styles.mastheadLabel, condensed && styles.condensedLabel, active && styles.activeLabel]}>
+                {label}
+              </Text>
+              {!phone && active && <View pointerEvents="none" style={styles.indicator} />}
+            </Pressable>
+          </Link>
+        );
+      })}
+    </View>
+  );
+}
+
+export function AppNavigation({placement}: {placement: 'header' | 'footer'}) {
   const pathname = usePathname();
   const {from} = useGlobalSearchParams<{from?: string | string[]}>();
   const {locale} = useApp();
   const {width} = useViewport();
   const [queryReady, setQueryReady] = useState(false);
-  const [pressedItem, setPressedItem] = useState<PrimaryNavigationSection | null>(null);
   useEffect(() => setQueryReady(true), []);
-  const desktop = width >= 760;
-  const masthead = width >= 1024;
-  const selected = primarySectionForPath(pathname, queryReady ? Array.isArray(from) ? from[0] : from : undefined);
+  const phone = width <= editorialLayout.phoneMax;
+  const wide = width >= editorialLayout.wideMin;
+  const condensed = !phone && width < 840;
+  const showLinks = pathname === '/' || shouldShowPrimaryNavigation(pathname);
+  const selected = pathname === '/' ? 'explore' : primarySectionForPath(pathname, queryReady ? (Array.isArray(from) ? from[0] : from) : undefined);
 
-  if (!shouldShowPrimaryNavigation(pathname)) return null;
+  if (placement === 'footer') {
+    if (!phone || !showLinks) return null;
+    return <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.footer}>
+      <PrimaryLinks phone selected={selected} pathname={pathname} />
+    </SafeAreaView>;
+  }
 
+  const searchLabel = appNavigationText(locale, 'searchRecipes');
+  const gutter = phone || condensed ? (width < 340 ? 16 : editorialLayout.gutter.phone)
+    : wide ? editorialLayout.gutter.wide : editorialLayout.gutter.middle;
   return (
-    <SafeAreaView pointerEvents="box-none" edges={desktop ? ['top'] : ['bottom']} style={[styles.safeArea, desktop && styles.desktopSafeArea, masthead && styles.mastheadSafeArea]}>
-      <View
-        {...(Platform.OS === 'web' ? {role: 'navigation' as const} : {})}
-        accessibilityLabel={appNavigationText(locale, 'primaryNavigation')}
-        style={[styles.navigation, desktop && styles.desktopNavigation, masthead && styles.mastheadNavigation]}
-      >
-        {items.map((item) => {
-          const active = item.key === selected && (item.href !== '/' || pathname === '/');
-          const label = appNavigationText(locale, item.labelKey);
-          return (
-            <Link key={item.key} href={item.href} asChild>
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={label}
-              accessibilityState={Platform.OS==='web'?undefined:{selected: active}}
-              {...(Platform.OS === 'web' ? {'aria-current': active ? pathname === item.href ? 'page' as const : 'location' as const : undefined} : {})}
-              onPressIn={() => setPressedItem(item.key)}
-              onPressOut={() => setPressedItem(null)}
-              style={StyleSheet.flatten([
-                styles.item,
-                desktop && styles.desktopItem,
-                active && styles.selectedItem,
-                pressedItem === item.key && styles.pressed,
-              ])}
-            >
-              <Text numberOfLines={2} style={[styles.label, desktop && styles.desktopLabel, active && styles.selectedLabel]}>
-                {label}
-              </Text>
-              <View style={[styles.indicator, active && styles.selectedIndicator]} />
-            </Pressable></Link>
-          );
-        })}
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.header}>
+      <View role="banner" testID="night-toolbar" style={[styles.masthead, {paddingHorizontal: gutter}, phone && styles.phoneMasthead, condensed && styles.condensedMasthead, wide && styles.wideMasthead]}>
+        <Link href="/" asChild>
+          <Pressable accessibilityRole="link" accessibilityLabel={appNavigationText(locale, 'returnHome')}
+            style={styles.logo}>
+            {width < 340 ? <BrandMark size={27} decorative /> : <BrandLockup />}
+          </Pressable>
+        </Link>
+        {!phone && showLinks && <PrimaryLinks phone={false} condensed={condensed} selected={selected} pathname={pathname} />}
+        <View style={[styles.tools, wide && styles.wideTools]}>
+          <Link href={{pathname: '/discover', params: {search: '1'}}} asChild>
+            <Pressable accessibilityRole="link" accessibilityLabel={appNavigationText(locale, 'searchRecipes')}
+              onPress={event => {
+                if (pathname !== '/discover') return;
+                event.preventDefault();
+                focusDiscoverySearch();
+              }}
+              style={StyleSheet.flatten([styles.search, wide && styles.searchWide])}>
+              <NavigationIcon name="search" />
+              {wide && <Text style={styles.searchLabel}>{searchLabel}</Text>}
+            </Pressable>
+          </Link>
+          <NavigationPreferences />
+        </View>
       </View>
     </SafeAreaView>
   );
 }
 
-export default AppNavigation;
-
 const styles = StyleSheet.create({
-  safeArea: {backgroundColor: 'rgba(16,23,20,0.98)', borderTopWidth: 1, borderTopColor: colors.border},
-  desktopSafeArea: {paddingTop: 4, paddingHorizontal: 24, borderTopWidth: 0, backgroundColor: 'transparent'},
-  mastheadSafeArea: {position: 'absolute', top: 24, left: '50%', width: 400, marginLeft: -200, paddingTop: 0, paddingHorizontal: 0, zIndex: 20},
-  navigation: {minHeight: 60, flexDirection: 'row', alignItems: 'stretch'},
-  desktopNavigation: {
-    width: '100%', maxWidth: 620, minHeight: 48, alignSelf: 'center',
-    borderBottomWidth: 1, borderColor: colors.border, backgroundColor: 'transparent',
-  },
-  mastheadNavigation: {borderBottomWidth: 0, minHeight: 44},
-  item: {flex: 1, minWidth: 0, minHeight: 56, paddingHorizontal: 5, paddingTop: 10, alignItems: 'center', justifyContent: 'center'},
-  desktopItem: {minHeight: 44, paddingTop: 6, paddingHorizontal: 12},
-  selectedItem: {backgroundColor: 'transparent'},
-  label: {color: colors.muted, fontSize: 12, lineHeight: 17, fontWeight: '500', textAlign: 'center'},
-  desktopLabel: {fontSize: 12, lineHeight: 17, letterSpacing: 0.5},
-  selectedLabel: {color: colors.text},
-  indicator: {width: 5, height: 5, marginTop: 6, borderRadius: 3, backgroundColor: 'transparent'},
-  selectedIndicator: {backgroundColor: colors.amber},
-  pressed: {opacity: 0.66},
+  header: {backgroundColor: colors.background, zIndex: 2},
+  masthead: {minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 18, borderBottomWidth: 1, borderColor: colors.border},
+  phoneMasthead: {minHeight: 58, gap: 8},
+  condensedMasthead: {gap: 12},
+  wideMasthead: {minHeight: 80, gap: 30},
+  logo: {minWidth: editorialLayout.touchTarget, minHeight: editorialLayout.touchTarget, flexShrink: 0, justifyContent: 'center'},
+  links: {flexDirection: 'row', alignItems: 'stretch'},
+  mastheadLinks: {paddingLeft: 17, gap: 10, borderLeftWidth: 1, borderColor: colors.ruleStrong, flexShrink: 1},
+  condensedLinks: {paddingLeft: 12, gap: 8},
+  footer: {backgroundColor: colors.background, borderTopWidth: 1, borderColor: colors.border, zIndex: 2},
+  tabBar: {paddingHorizontal: 6, paddingVertical: 3},
+  item: {minHeight: editorialLayout.touchTarget, alignItems: 'center', justifyContent: 'center', minWidth: 0},
+  mastheadItem: {position: 'relative', minWidth: editorialLayout.touchTarget, paddingHorizontal: 6},
+  tab: {flex: 1, gap: 4, minHeight: 52, paddingHorizontal: 2},
+  label: {color: colors.secondary, textAlign: 'center'},
+  tabLabel: {fontFamily: typography.body, fontWeight: '400', fontSize: editorialType.compactControl, lineHeight: 15},
+  mastheadLabel: {fontFamily: typography.body, fontWeight: '400', fontSize: editorialType.navigation, lineHeight: 24},
+  condensedLabel: {fontSize: editorialType.body, lineHeight: 22},
+  activeLabel: {color: colors.accent},
+  indicator: {position: 'absolute', bottom: 0, left: 6, right: 6, height: 2, backgroundColor: colors.accent},
+  tools: {flexDirection: 'row', alignItems: 'center', marginLeft: 'auto', flexShrink: 0, gap: 4},
+  wideTools: {flexShrink: 1, gap: 14},
+  search: {width: editorialLayout.touchTarget, minHeight: editorialLayout.touchTarget, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', backgroundColor: colors.panel},
+  searchWide: {width: 270, minWidth: 144, flexShrink: 1, paddingHorizontal: 14, gap: 8, justifyContent: 'flex-start', borderWidth: 1, borderColor: colors.controlBorder},
+  searchLabel: {color: colors.secondary, fontFamily: typography.body, flexShrink: 1, fontSize: editorialType.control, lineHeight: 20},
 });

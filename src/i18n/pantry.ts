@@ -4,6 +4,11 @@ type PantryTextTuple = readonly [string,string,string,string,string,string,strin
 
 const copy = {
   intro: ['Keep the ingredients you have here, then find a drink.','先记下已有材料，再看看能调什么','Gardez ici les ingrédients que vous avez, puis trouvez un cocktail.','Halte hier deine vorhandenen Zutaten fest und finde danach einen Drink.','Guarda aquí los ingredientes que tienes y descubre después qué preparar.','가지고 있는 재료를 기록하고 만들 수 있는 한 잔을 찾아보세요.','手持ちの材料をここに登録して、作れる一杯を探しましょう。','Tieni qui gli ingredienti che hai, poi trova un drink.'],
+  oneMissing: ['One ingredient missing','只缺一样','Un ingrédient manque','Eine Zutat fehlt','Falta un ingrediente','재료 하나 부족','あと一つ','Manca un ingrediente'],
+  allDrinks: ['All drinks','全部酒款','Tous les cocktails','Alle Drinks','Todos los cócteles','모든 칵테일','すべてのカクテル','Tutti i cocktail'],
+  onHand: ['On hand','手边的材料','À disposition','Vorrat','A mano','보유 재료','手元の材料','A disposizione'],
+  barStock: ['Spirits and other bottles','基酒与其他酒类','Spiritueux et autres bouteilles','Spirituosen und weitere Flaschen','Destilados y otras botellas','증류주와 기타 병','蒸留酒・その他のボトル','Distillati e altre bottiglie'],
+  otherStock: ['Other ingredients','其他材料','Autres ingrédients','Weitere Zutaten','Otros ingredientes','기타 재료','その他の材料','Altri ingredienti'],
   inventoryTab: ['My ingredients','我的材料','Mes ingrédients','Meine Zutaten','Mis ingredientes','내 재료','手持ちの材料','I miei ingredienti'],
   drinksTab: ['What can I make?','能做什么','Que puis-je préparer ?','Was kann ich zubereiten?','¿Qué puedo preparar?','무엇을 만들 수 있나요?','何が作れる？','Cosa posso preparare?'],
   planningTab: ['Plan additions','补货规划','Planifier les achats','Zukäufe planen','Planear compras','추가 재료 계획','買い足しプラン','Pianifica gli acquisti'],

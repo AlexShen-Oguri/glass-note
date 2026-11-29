@@ -1,6 +1,6 @@
 import {test,expect,type Locator,type Page} from '@playwright/test';
 import {catalogue} from '../../src/content/catalogue';
-import type {Locale} from '../../src/domain/contracts';
+import {LOCALES,type Locale} from '../../src/domain/contracts';
 import {drinkStrengthText} from '../../src/i18n/drink-strength';
 import {t as translateUi} from '../../src/i18n/ui';
 
@@ -34,6 +34,34 @@ test('a reviewed exact source shows separate serving classification and collapse
   await expect(panel(page).getByText('Before ice dilution',{exact:true})).toBeVisible();
   await expect(panel(page).getByRole('button',{name:'Calculation & assumptions',exact:true})).toHaveAttribute('aria-expanded','false');
   await expect(panel(page).getByRole('textbox',{name:'Melting water for this batch (ml)',exact:true})).toHaveCount(0);
+});
+
+const abvLabels: Record<Locale,string>={en:'ABV',zh:'酒精度',fr:'Degré d’alcool',de:'Alkoholgehalt',
+  es:'Graduación',ko:'알코올 도수',ja:'アルコール度数',it:'Gradazione'};
+for(const locale of LOCALES){
+  test(`the recipe reference ABV label is localized in ${locale}`,async({page})=>{
+    await page.addInitScript(locale=>{
+      localStorage.setItem('glass-notes.preferences',JSON.stringify({locale,motionPaused:true}));
+      sessionStorage.setItem('drink-strength-preferences','yes');
+    },locale);
+    await page.goto('/cocktails/negroni?version=negroni-iba');
+    await expect(page.locator('html')).toHaveAttribute('lang',locale==='zh'?'zh-Hans':locale);
+    await expect(page.getByTestId('editorial-data-label').filter({hasText:'³'})).toHaveText(`${abvLabels[locale]} ³`,{timeout:2000});
+  });
+}
+
+test('Chinese order details and bottle choices localize alcohol strength',async({page})=>{
+  await page.addInitScript(()=>{
+    localStorage.setItem('glass-notes.preferences',JSON.stringify({locale:'zh',motionPaused:true}));
+    sessionStorage.setItem('drink-strength-preferences','yes');
+  });
+  await page.goto('/order?version=negroni-iba');
+  await page.getByRole('button',{name:'配方详情',exact:true}).click();
+  await expect.soft(page.getByText(/酒精度: 未评估/)).toBeVisible({timeout:2000});
+  await page.getByRole('button',{name:'加一句要求或指定酒款',exact:true}).click();
+  await page.getByRole('button',{name:/^选择瓶款 · 金酒$/}).click();
+  await page.getByRole('textbox',{name:'瓶款选择',exact:true}).fill('Tanqueray London Dry');
+  await expect(page.getByRole('button',{name:/添加利|Tanqueray/}).first()).toContainText(/酒精度[:：] \d+(?:\.\d+)?%/,{timeout:2000});
 });
 
 const ingredientName=(id:string)=>catalogue.ingredients.find(item=>item.id===id)!.name.en;
@@ -106,6 +134,92 @@ async function reloadMaking(page: Page){
   await expect(calculation).toBeVisible({timeout:test.info().timeout});
   return calculation;
 }
+
+test('the completion control stays unique while a making write is pending',async({page})=>{
+  await page.addInitScript(()=>{
+    const stringify=JSON.stringify;
+    let holdNextWrite=true;
+    let releaseWrite: (()=>void) | undefined;
+    Object.defineProperty(window,'__holdNextMakingWrite',{value:()=>{holdNextWrite=true;}});
+    Object.defineProperty(window,'__releaseMakingWrite',{value:()=>releaseWrite?.()});
+    JSON.stringify=function(value:unknown,...args:unknown[]){
+      const state=value as {schemaVersion?:number;sessions?:unknown[]};
+      if(holdNextWrite&&state?.schemaVersion===2&&state.sessions?.length){
+        holdNextWrite=false;
+        // Queue a lock ahead of the write after the session has hydrated.
+        const gate=new Promise<void>(resolve=>{releaseWrite=resolve;});
+        void navigator.locks.request('glass-notes-personal-data',()=>gate);
+      }
+      return Reflect.apply(stringify,JSON,[value,...args]);
+    } as typeof JSON.stringify;
+  });
+
+  const completion=page.getByRole('button',{name:/^(Complete|Saving…)$/});
+  const saving=page.getByRole('button',{name:'Saving…',exact:true});
+  const next=page.getByRole('button',{name:'Next',exact:true});
+  const readSaved=()=>page.evaluate(key=>localStorage.getItem(key),makingKey);
+  const release=()=>page.evaluate(()=>Reflect.get(window,'__releaseMakingWrite')());
+  const hold=()=>page.evaluate(()=>Reflect.get(window,'__holdNextMakingWrite')());
+  const expectSaving=async()=>{
+    await expect(saving).toBeVisible();
+    await expect(completion).toBeVisible();
+    await expect(completion).toBeDisabled();
+  };
+
+  await page.goto('/make?version=negroni-iba');
+  await expectSaving();
+  await expect(next).toBeDisabled();
+  expect(await readSaved()).toBeNull();
+  await release();
+  await expect(page).toHaveURL(/session=/);
+  await expect(completion).toBeEnabled();
+  await openDetails(page);
+
+  await melting(page).fill('30');
+  await hold();
+  await panel(page).getByRole('button',{name:'Apply assumptions',exact:true}).click();
+  await expect(panel(page).getByRole('button',{name:'Saving assumptions…',exact:true})).toBeDisabled();
+  await expectSaving();
+  expect(JSON.parse((await readSaved())!).sessions[0].assumptions.dilutionMl).toBeNull();
+  await release();
+  await expect(panel(page).getByText('Assumptions saved for this batch.',{exact:true})).toBeVisible();
+  await expect(completion).toBeEnabled();
+  expect(JSON.parse((await readSaved())!).sessions[0].assumptions.dilutionMl).toBe(30);
+
+  await page.evaluate(key=>{
+    const setItem=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(storageKey,value){
+      if(storageKey===key){
+        Storage.prototype.setItem=setItem;
+        throw Error('Synthetic making write failure');
+      }
+      return setItem.call(this,storageKey,value);
+    };
+  },makingKey);
+  await melting(page).fill('45');
+  await panel(page).getByRole('button',{name:'Apply assumptions',exact:true}).click();
+  await expect(panel(page).getByRole('alert')).toContainText('Assumptions were not saved');
+  await hold();
+  await page.getByRole('button',{name:'Retry',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Retrying…',exact:true})).toBeDisabled();
+  await expectSaving();
+  expect(JSON.parse((await readSaved())!).sessions[0].assumptions.dilutionMl).toBe(30);
+  await release();
+  await expect(completion).toBeEnabled();
+  expect(JSON.parse((await readSaved())!).sessions[0].assumptions.dilutionMl).toBe(45);
+
+  await next.click();
+  await expect(next).toHaveCount(0);
+  await expect(completion).toBeEnabled();
+  await hold();
+  await completion.click();
+  await expectSaving();
+  expect(JSON.parse((await readSaved())!).sessions[0].completed).toBe(false);
+  await release();
+  await expect(page.getByRole('heading',{name:'Completed',exact:true})).toBeVisible();
+  await expect(completion).toHaveCount(0);
+  expect(JSON.parse((await readSaved())!).sessions[0].completed).toBe(true);
+});
 
 test('batch assumptions save through the existing schema and survive a real reload',async({page})=>{
   await openMaking(page);await handCalculation(page);
