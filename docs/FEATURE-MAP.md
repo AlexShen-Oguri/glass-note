@@ -15,7 +15,7 @@
 | discover-personal | 本地口味精选与探索 | `/discover` → 精选、再探索 | E2E `discovery-taste.spec.ts` | 低 |
 | guided-taste | 四步口味选酒与结果揭晓 | `/customize` → 喝一杯 / Have a drink | E2E `core.spec.ts`、`editorial-workflows.spec.ts`、`editorial-pages.spec.ts` | 低 |
 | guided-cabinet | 优先使用已有材料选酒 | `/customize` → 自己调 / Mix it myself | 仅单测 `src/domain/guided/pantry-*.test.ts`、`mode.test.ts`；通用引导有 E2E | 低 |
-| context-picks | 季节、场景及可选口味记忆 | 引导选酒的情境与口味记忆选项 | 单测 `src/domain/context/context.test.ts`；E2E `taste-learning.spec.ts` 部分 | 低 |
+| context-picks | 季节、场景及可选口味记忆 | 酒单 → Occasion & season；引导选酒的情境与口味记忆选项 | 单测 `src/domain/context/context.test.ts`；E2E `taste-learning.spec.ts` 部分 | 低 |
 | recipe-detail | 阅读确切版本、材料、步骤与来源 | `/cocktails/:id?version=…` | E2E `core.spec.ts`、`materials.spec.ts`、`drink-strength.spec.ts` | 低 |
 | recipe-abv | 参考酒度、饮用分类与本地计算 | 配方 → Alcohol & serving style | E2E `drink-strength.spec.ts` | 低；详情模拟不保存 |
 | favorite-save | 收藏或取消确切配方版本 | 配方 → 收藏；`/favorites` | E2E `shopping-entry.spec.ts` 验证收藏、失败重试和移除；收藏存储单测 | 高：持久数据 |
@@ -93,7 +93,7 @@
 
 ### context-picks
 
-- **路径**：引导中的情境选项 → 选择季节 / 场景；按需开启口味记忆；展开依据。
+- **路径**：酒单 → Occasion & season，或引导中的情境选项 → 选择季节 / 场景；引导中按需开启口味记忆；展开依据。
 - **证明**：情境依据、缺失证据及显式偏好可区分；口味记忆默认关闭；开启仅调整合法候选的顺序，不绕过硬筛选；单纯浏览或笔记不产生偏好。
 - **相关代码**：`src/features/context/`、`src/domain/context/`、`src/features/guided/`。
 
