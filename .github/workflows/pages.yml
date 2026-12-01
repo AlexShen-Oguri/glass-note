@@ -1,0 +1,84 @@
+name: Publish GitHub Pages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: github-pages
+  queue: max
+
+jobs:
+  build:
+    if: >-
+      github.repository == 'AlexShen-Oguri/glass-note' &&
+      ((github.event_name == 'release' && github.ref_type == 'tag' && !github.event.release.prerelease) ||
+       (github.event_name == 'workflow_dispatch' && (github.ref_type == 'tag' || github.ref == 'refs/heads/main')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Verify the published version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version_tag="v$(node -p 'require("./app.json").expo.version')"
+          latest_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          if [[ "$version_tag" != "$latest_tag" ]]; then
+            echo "::error::Source version $version_tag does not match the latest stable release $latest_tag."
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if [[ "$GITHUB_REF_NAME" != "$version_tag" ]]; then
+              echo "::error::Release tag $GITHUB_REF_NAME does not match the source version $version_tag."
+              exit 1
+            fi
+          elif [[ "$latest_tag" == v1.2.0 ]]; then
+            # The existing release predates the Pages build configuration.
+            git fetch --depth=1 origin tag v1.2.0
+            git diff --exit-code v1.2.0 HEAD -- . \
+              ':(exclude).github/workflows/pages.yml' ':(exclude)app.config.js' \
+              ':(exclude)docs/HOSTING.md' ':(exclude)scripts/prepare-github-pages.mjs' \
+              ':(exclude)scripts/prepare-github-pages.test.mjs' \
+              ':(exclude)src/app/+html.tsx' ':(exclude)src/features/motion/app-path.ts' \
+              ':(exclude)src/features/motion/PhotoRelay.web.tsx' \
+              ':(exclude)src/features/motion/SceneTransition.web.tsx'
+          else
+            echo "::error::Run this workflow on the latest stable release tag."
+            exit 1
+          fi
+      - run: npm ci
+      - name: Build for the GitHub Pages project path
+        env:
+          GLASS_NOTES_GITHUB_PAGES: '1'
+        run: npm run build:web
+      - run: node scripts/prepare-github-pages.mjs
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

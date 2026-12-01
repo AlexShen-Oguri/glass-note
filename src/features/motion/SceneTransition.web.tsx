@@ -2,6 +2,7 @@ import React,{createContext,useCallback,useContext,useEffect,useRef} from 'react
 import {useMotionStatus} from './useMotionEnabled';
 import {beginHandoff,settleHandoff,releaseHandoff,type RelayKind} from './choreography.web';
 import {captureTitleDeparture,settleTitleDeparture} from './TitleDeparture.web';
+import {appPathname} from './app-path';
 import type {SceneOptions} from './SceneTransition';
 
 type Run=(commit:()=>void,options?:SceneOptions)=>void;
@@ -27,8 +28,9 @@ export function SceneTransitionProvider({children}:{children:React.ReactNode}){
       if(replay.current||event.defaultPrevented||event.detail===0||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
       const node=event.target instanceof Element?event.target:null,link=node?.closest<HTMLAnchorElement>('a[href]');
       if(!link||link.origin!==location.origin||link.target==='_blank'||link.hasAttribute('download')||link.pathname+link.search===location.pathname+location.search||link.hash)return;
+      const pathname=appPathname(link.pathname);
       event.preventDefault();event.stopImmediatePropagation();
-      run(()=>{replay.current=true;try{link.click();}finally{replay.current=false;}},{kind:link.pathname.startsWith('/cocktails/')?'photo':link.pathname==='/'?'back':'page',direction:link.pathname==='/'?-1:1});
+      run(()=>{replay.current=true;try{link.click();}finally{replay.current=false;}},{kind:pathname.startsWith('/cocktails/')?'photo':pathname==='/'?'back':'page',direction:pathname==='/'?-1:1});
     };
     const settle=()=>{settleTitleDeparture();settleHandoff();releaseHandoff();};
     const visibility=()=>{if(document.hidden)settle();};

@@ -1,6 +1,7 @@
 import React, {useEffect, useRef} from 'react';
 import {View} from 'react-native';
 import {motionData} from './attributes';
+import {appPathname} from './app-path';
 import {element, gsap, useGSAP} from './gsap.web';
 import {useMotionEnabled} from './useMotionEnabled';
 
@@ -122,7 +123,7 @@ export function MotionPhotoRelay({changeKey}: {changeKey: string}) {
       if (returned) {capture(recipePhoto()); return;}
       const link = node?.closest<HTMLAnchorElement>('a[href]');
       if (!link || link.origin !== window.location.origin) return;
-      if (!link.pathname.startsWith('/cocktails/')) {settle(); return;}
+      if (!appPathname(link.pathname).startsWith('/cocktails/')) {settle(); return;}
       const source = link.querySelector<HTMLElement>('[data-motion-photo]') ?? link.closest<HTMLElement>('[data-motion-photo]');
       if (pending.current?.source === source) return;
       capture(source);
@@ -131,7 +132,7 @@ export function MotionPhotoRelay({changeKey}: {changeKey: string}) {
       // popstate may run after the retained destination is already visible.
       // A recipe reached from a utility page is the live destination, not a
       // departing photo that should be captured and concealed for a relay.
-      if (!pending.current && !window.location.pathname.startsWith('/cocktails/')) capture(recipePhoto());
+      if (!pending.current && !appPathname(window.location.pathname).startsWith('/cocktails/')) capture(recipePhoto());
     };
     // Destination geometry is measured once. A moving viewport immediately
     // hands presentation back to the live photo instead of landing stale pixels.

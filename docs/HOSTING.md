@@ -1,6 +1,6 @@
 # Hosting Glass Notes
 
-The website is a static export. It needs no database, application API, account service or server-side secrets. Use a dedicated domain or subdomain at its root; deploying under a path prefix is not configured.
+The website is a static export. It needs no database, application API, account service or server-side secrets. The default export targets the root of a dedicated domain or subdomain. The GitHub Pages build uses the project path described below.
 
 ## Build an upload bundle
 
@@ -28,7 +28,7 @@ Upload only the contents of `site/` as the web root. Never expose the repository
 
 - Serve over HTTPS. Browser storage and file APIs depend on browser security policies.
 - Resolve clean routes such as `/discover` to `/discover.html` and nested routes to their matching exported HTML. Keep query strings. Do not rewrite every missing path or asset to the homepage.
-- Serve HTML with revalidation (`Cache-Control: no-cache`) so updates do not leave users on an old bundle. Preserve MIME types and `X-Content-Type-Options: nosniff`.
+- On hosts with configurable headers, serve HTML with revalidation (`Cache-Control: no-cache`) so updates do not leave users on an old bundle. Preserve MIME types and `X-Content-Type-Options: nosniff`.
 - Return 404 for missing paths, disable directory listing and accept only GET/HEAD for static content.
 - Use an atomic directory or deployment switch. Keep the previous complete export available for rollback; do not mix HTML from one build with assets from another.
 
@@ -51,6 +51,22 @@ wrangler pages deploy <prepared-site-path> --project-name glass-notes --branch m
 ```
 
 Use the existing project's production branch and domain. Verify public HTML and bundle hashes, recipe routes, dependency icons and missing-file 404 responses after deployment. Publishing the website does not update desktop installations or move personal browser data.
+
+## GitHub Pages
+
+The public repository automatically deploys the [GitHub Pages site](https://alexshen-oguri.github.io/glass-note/) when its latest stable GitHub Release is published. The workflow builds the release tag and deploys its static export. Publish through GitHub or with an authenticated release command. A release created with a workflow's default `GITHUB_TOKEN` does not trigger another workflow.
+
+For a local Pages build, use Node.js 24 and run:
+
+```sh
+npm ci
+GLASS_NOTES_GITHUB_PAGES=1 npm run build:web
+node scripts/prepare-github-pages.mjs
+```
+
+The export uses the `/glass-note/` project path and includes directory indexes for direct links and an HTTP 404 page. GitHub controls the response headers and serves HTML with `Cache-Control: max-age=600`.
+
+In the public repository, keep **Settings → Pages → Source** set to **GitHub Actions** and allow release tags in the `github-pages` environment. Check **Publish GitHub Pages** in Actions after releasing. To redeploy, rerun the release workflow or dispatch it on the latest stable release tag. The original 1.2.0 tag predates the workflow, so its one-time migration uses the reviewed Pages configuration on public `main`. The `gh-pages` branch retains the original 1.2.0 deployment as a fallback.
 
 ## Optional self-hosting with Caddy
 
