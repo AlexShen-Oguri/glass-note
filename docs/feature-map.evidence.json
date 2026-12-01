@@ -1,0 +1,2119 @@
+{
+  "notes": "Each shot uses a fresh browser context. Personal data is created through visible UI. lab-files additionally pastes a schema-valid synthetic laboratory transfer. Run with --locale en-US. Per-shot notes state evidence boundaries and are ignored by capture.mjs.",
+  "shots": [
+    {
+      "name": "home-daily-cover",
+      "path": "/",
+      "steps": [
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Tonight’s Glass"
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "From the archive"
+          }
+        }
+      ]
+    },
+    {
+      "name": "nav-shell",
+      "path": "/professional",
+      "steps": [
+        {
+          "waitFor": {
+            "role": "navigation",
+            "name": "Primary navigation"
+          }
+        },
+        {
+          "waitFor": {
+            "role": "link",
+            "name": "Bottle library"
+          }
+        }
+      ]
+    },
+    {
+      "name": "discover-search",
+      "path": "/discover",
+      "steps": [
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "A cocktail, a spirit, a new favourite…",
+            "value": "Negroni"
+          }
+        },
+        {
+          "waitFor": {
+            "role": "link",
+            "name": "Negroni. View recipe"
+          }
+        }
+      ]
+    },
+    {
+      "name": "discover-filter",
+      "path": "/discover",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Classics",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Matches"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "shot": "collection"
+        },
+        {
+          "goto": "/discover"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Filters",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Choose filters",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "checkbox",
+            "name": "Gin",
+            "exact": true
+          }
+        },
+        {
+          "shot": "sheet"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Find my glass →",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "button",
+            "name": "Clear filters"
+          }
+        },
+        {
+          "expectText": "Matches"
+        }
+      ]
+    },
+    {
+      "name": "discover-personal",
+      "path": "/discover",
+      "steps": [
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "A place to start"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Show another set",
+            "exact": true
+          }
+        },
+        {
+          "wait": 800
+        },
+        {
+          "shot": "cold-start"
+        },
+        {
+          "goto": "/cocktails/negroni?version=negroni-iba"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Record taste",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Negroni: tasting notes",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "I liked this version",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Citrus",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Save to taste memory",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Your taste profile",
+            "exact": true
+          }
+        },
+        {
+          "goto": "/discover"
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "For you",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "button",
+            "name": "Explore another",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Why this pick",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "You liked this exact recipe version."
+        }
+      ]
+    },
+    {
+      "name": "guided-taste",
+      "path": "/customize",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Have a drink"
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Which aromas draw you in?",
+            "exact": true
+          }
+        },
+        {
+          "wait": 200
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "No preference",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "What feels good on your palate?",
+            "exact": true
+          }
+        },
+        {
+          "wait": 200
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "No preference",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "How much spirit in your glass?",
+            "exact": true
+          }
+        },
+        {
+          "wait": 200
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "No preference",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "How would you like that first sip?",
+            "exact": true
+          }
+        },
+        {
+          "wait": 200
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "No preference",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Your choices, in a glass",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "selector": "[data-reveal-phase=\"complete\"]"
+          }
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "name": "guided-cabinet",
+      "path": "/pantry",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Add ingredients",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Search all ingredients",
+            "exact": true,
+            "value": "Gin"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Add Gin",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Search all ingredients",
+            "exact": true,
+            "value": "Tonic water"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Add Tonic water",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Done",
+            "exact": true
+          }
+        },
+        {
+          "goto": "/customize"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Mix it myself",
+            "exact": false
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Which aromas draw you in?",
+            "exact": true
+          }
+        },
+        {
+          "wait": 200
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "No preference",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "What feels good on your palate?",
+            "exact": true
+          }
+        },
+        {
+          "wait": 200
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "No preference",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "How much spirit in your glass?",
+            "exact": true
+          }
+        },
+        {
+          "wait": 200
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "No preference",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "How would you like that first sip?",
+            "exact": true
+          }
+        },
+        {
+          "wait": 200
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "No preference",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Your choices, in a glass",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "selector": "[data-reveal-phase=\"complete\"]"
+          }
+        },
+        {
+          "wait": 500
+        },
+        {
+          "expectText": "Ingredients ready"
+        }
+      ]
+    },
+    {
+      "name": "context-picks",
+      "path": "/discover",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Occasion & season",
+            "exact": false
+          }
+        },
+        {
+          "click": {
+            "role": "radio",
+            "name": "Aperitif",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "radio",
+            "name": "Summer",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Use these choices",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "link",
+            "name": "View this recipe",
+            "exact": false
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Recommendation notes",
+            "exact": false
+          }
+        },
+        {
+          "expectText": "Editorial suggestion based on this recipe."
+        }
+      ]
+    },
+    {
+      "name": "recipe-detail",
+      "path": "/cocktails/negroni?version=negroni-iba",
+      "steps": [
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Negroni",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "link",
+            "name": "Start making"
+          }
+        }
+      ]
+    },
+    {
+      "name": "recipe-abv",
+      "path": "/cocktails/negroni?version=negroni-iba",
+      "steps": [
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Alcohol & serving style",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Calculation & assumptions",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Before ice dilution"
+        }
+      ]
+    },
+    {
+      "name": "favorite-save",
+      "path": "/cocktails/negroni?version=negroni-iba",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Save this recipe",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "button",
+            "name": "Remove from favorites",
+            "exact": true
+          }
+        },
+        {
+          "goto": "/favorites"
+        },
+        {
+          "waitFor": {
+            "role": "tab",
+            "name": "All favorites (1)"
+          }
+        },
+        {
+          "waitFor": {
+            "role": "link",
+            "name": "Negroni"
+          }
+        }
+      ]
+    },
+    {
+      "name": "favorite-lists",
+      "path": "/favorites",
+      "steps": [
+        {
+          "click": {
+            "role": "tab",
+            "name": "My lists"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "New list"
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "List name",
+            "value": "Friday aperitivo"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Create list",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "button",
+            "name": "Manage list",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Friday aperitivo",
+            "exact": true
+          }
+        },
+        {
+          "goto": "/favorites?tab=lists"
+        },
+        {
+          "waitFor": {
+            "role": "tab",
+            "name": "My lists (1)"
+          }
+        },
+        {
+          "expectText": "Friday aperitivo"
+        }
+      ]
+    },
+    {
+      "name": "ingredient-library",
+      "path": "/ingredients/gin",
+      "steps": [
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Gin",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Cocktails using this ingredient"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cabinet-inventory",
+      "path": "/pantry",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Add ingredients",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Search all ingredients",
+            "exact": true,
+            "value": "Gin"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Add Gin",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Done",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Ingredients · 1",
+            "exact": true
+          }
+        },
+        {
+          "goto": "/pantry"
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Ingredients · 1",
+            "exact": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "cabinet-drinks",
+      "path": "/pantry",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Add ingredients",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Search all ingredients",
+            "exact": true,
+            "value": "Gin"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Add Gin",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Search all ingredients",
+            "exact": true,
+            "value": "Tonic water"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Add Tonic water",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Done",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "What can I make?",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Ready to start"
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Gin & Tonic"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cabinet-planning",
+      "path": "/pantry",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Add ingredients",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Search all ingredients",
+            "exact": true,
+            "value": "Gin"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Add Gin",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Done",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Plan additions",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "What could I add next?",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Add two ingredients",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "button",
+            "name": "View new drinks"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cabinet-taste-planning",
+      "path": "/cocktails/negroni?version=negroni-iba",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Record taste",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Negroni: tasting notes",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "I liked this version",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Citrus",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Save to taste memory",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Your taste profile",
+            "exact": true
+          }
+        },
+        {
+          "goto": "/pantry"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Add ingredients",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Search all ingredients",
+            "exact": true,
+            "value": "Gin"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Add Gin",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Done",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Plan additions",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Better my taste",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "button",
+            "name": "View new drinks",
+            "exact": false
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "View new drinks",
+            "exact": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "shopping-list",
+      "path": "/cocktails/negroni?version=negroni-iba",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Add this version to shopping",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Shopping list",
+            "exact": true
+          }
+        },
+        {
+          "goto": "/pantry?tab=shopping"
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Shopping list",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Campari"
+        }
+      ]
+    },
+    {
+      "name": "shopping-purchase",
+      "path": "/cocktails/whiskey-highball?version=whiskey-highball-batch-f",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Add this version to shopping",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Shopping list",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Bought: Whiskey — add to cabinet",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Bought · 1",
+            "exact": true
+          }
+        },
+        {
+          "goto": "/pantry?tab=shopping"
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Bought · 1",
+            "exact": true
+          }
+        },
+        {
+          "shot": "bought"
+        },
+        {
+          "goto": "/pantry"
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Ingredients · 1",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Whiskey"
+        }
+      ]
+    },
+    {
+      "name": "bottle-library",
+      "path": "/bottles",
+      "steps": [
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Search names, brands or flavour notes",
+            "exact": true,
+            "value": "Tanqueray"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Open details for Tanqueray London dry gin"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "＋ I own this bottle",
+            "exact": true
+          }
+        },
+        {
+          "shot": "owned"
+        },
+        {
+          "goto": "/bottles"
+        },
+        {
+          "waitFor": {
+            "role": "button",
+            "name": "My bottles · 1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "bottle-comparison",
+      "path": "/bottles",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Compare bottles",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Use the three-gin pilot",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Compare bottles",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "table",
+            "name": "Selected bottle comparison",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Load the exact Gin & Tonic source",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "The recipe is loaded. Choose its gin row before any bottle is bound."
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "· Gin · Compatible with every selected bottle",
+            "exact": false
+          }
+        },
+        {
+          "expectText": "Comparison preview"
+        },
+        {
+          "shot": "preview"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Create one comparison project",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "textbox",
+            "name": "Project name",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Original source · read-only"
+        },
+        {
+          "wait": 800
+        }
+      ],
+      "fullPage": true
+    },
+    {
+      "name": "making-session",
+      "path": "/make?version=negroni-iba",
+      "steps": [
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Prepare",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "checkbox"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Next",
+            "exact": true
+          }
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "step"
+        },
+        {
+          "expectText": "Progress saved on this device"
+        },
+        {
+          "goto": "/make?version=negroni-iba"
+        },
+        {
+          "waitFor": {
+            "role": "button",
+            "name": "Previous",
+            "exact": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "making-complete",
+      "path": "/make?version=negroni-iba",
+      "steps": [
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Prepare",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "checkbox"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Next",
+            "exact": true
+          }
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "shot": "step"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Complete",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Completed",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Progress saved on this device"
+        },
+        {
+          "wait": 1000
+        }
+      ]
+    },
+    {
+      "name": "stock-quantity",
+      "path": "/pantry",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Add ingredients",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Search all ingredients",
+            "exact": true,
+            "value": "Gin"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Add Gin",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Search all ingredients",
+            "exact": true,
+            "value": "Tonic water"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Add Tonic water",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Done",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Find drinks with these",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Quantity unknown"
+        },
+        {
+          "shot": "cabinet"
+        },
+        {
+          "goto": "/make?version=gin-and-tonic-diffords-gin-and-tonic"
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Prepare",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "checkbox",
+            "name": "Gin",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Quantity unknown"
+        },
+        {
+          "wait": 800
+        }
+      ],
+      "notes": "Current UI has read-only stock labels. UI-created ownership has unknown quantity. The final screenshot shows its label beside Gin while checking a real making material. A cabinet screenshot is also retained. Legacy measured stock is covered by existing material-making tests; this scenario does not inject storage or claim quantity editing/deduction.",
+      "fullPage": true
+    },
+    {
+      "name": "taste-record",
+      "path": "/cocktails/negroni?version=negroni-iba",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Record taste",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Negroni: tasting notes",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Citrus",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Save to taste memory",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Your taste profile",
+            "exact": true
+          }
+        },
+        {
+          "goto": "/taste"
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Your taste profile",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "1 distinct recipe snapshots with taste feedback"
+        }
+      ]
+    },
+    {
+      "name": "private-recipes",
+      "path": "/my-recipes?create=original",
+      "steps": [
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Recipe name",
+            "exact": true,
+            "value": "Evidence Lime"
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Ingredient",
+            "exact": true,
+            "value": "Lime juice"
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Amount",
+            "exact": true,
+            "value": "30"
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Method, one step per line",
+            "exact": true,
+            "value": "Stir with ice.\nServe cold."
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Save recipe",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "button",
+            "name": "Edit",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Evidence Lime",
+            "exact": true
+          }
+        },
+        {
+          "goto": "/my-recipes"
+        },
+        {
+          "waitFor": {
+            "role": "link",
+            "name": "Evidence Lime"
+          }
+        }
+      ]
+    },
+    {
+      "name": "private-recipe-history",
+      "path": "/my-recipes?create=original",
+      "steps": [
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Recipe name",
+            "exact": true,
+            "value": "Evidence Lime"
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Ingredient",
+            "exact": true,
+            "value": "Lime juice"
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Amount",
+            "exact": true,
+            "value": "30"
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Method, one step per line",
+            "exact": true,
+            "value": "Stir with ice.\nServe cold."
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Save recipe",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "button",
+            "name": "Edit",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Evidence Lime",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Edit",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Recipe name",
+            "exact": true,
+            "value": "Evidence Lime revised"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Save recipe",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Evidence Lime revised",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Version history · 2",
+            "exact": false
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Revision 1 ·",
+            "exact": false
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Edit from this revision",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Recipe name",
+            "exact": true,
+            "value": "Evidence Lime restored"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Save recipe",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Evidence Lime restored",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Version history · 3",
+            "exact": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "lab-project",
+      "path": "/lab",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "＋ New project",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Project name",
+            "exact": true,
+            "value": "Evidence sour"
+          }
+        },
+        {
+          "wait": 800
+        },
+        {
+          "goto": "/lab"
+        },
+        {
+          "expectText": "Evidence sour"
+        }
+      ]
+    },
+    {
+      "name": "lab-versions-batches",
+      "path": "/lab",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "＋ New project",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Project name",
+            "exact": true,
+            "value": "Evidence sour"
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Version name",
+            "exact": true,
+            "value": "Baseline"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "＋ Add ingredient",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "1. Ingredient name",
+            "exact": true,
+            "value": "Lime juice"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Edit amount",
+            "exact": false
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Amount",
+            "exact": true,
+            "value": "30"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Apply amount edit",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Method",
+            "exact": true,
+            "value": "Stir with ice."
+          }
+        },
+        {
+          "wait": 500
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "＋ Duplicate this version",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Version name",
+            "exact": true,
+            "value": "Less citrus"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Edit amount",
+            "exact": false
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Amount",
+            "exact": true,
+            "value": "25"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Apply amount edit",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Compare versions",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Differs"
+        },
+        {
+          "shot": "comparison"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Recipe versions",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Start an experiment with this version",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Experiment name",
+            "exact": true,
+            "value": "Evidence trial"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "＋ Add observation",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "1. Time / elapsed time",
+            "exact": true,
+            "value": "2 minutes"
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Notes",
+            "exact": true,
+            "value": "Clean citrus aroma."
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Tasting result",
+            "exact": true,
+            "value": "Bright and balanced."
+          }
+        },
+        {
+          "wait": 500
+        },
+        {
+          "goto": "/lab"
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Evidence sour",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Open project",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Experiments",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Evidence trial"
+        },
+        {
+          "expectText": "Bright and balanced."
+        },
+        {
+          "wait": 800
+        },
+        {
+          "click": {
+            "role": "textbox",
+            "name": "Tasting result",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Bright and balanced."
+        },
+        {
+          "shot": "outcome"
+        },
+        {
+          "click": {
+            "role": "textbox",
+            "name": "Notes",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Clean citrus aroma."
+        },
+        {
+          "wait": 200
+        }
+      ],
+      "fullPage": true
+    },
+    {
+      "name": "lab-files",
+      "path": "/lab",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Backup & transfer",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Export JSON backup",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Export started. Complete the download or save sheet."
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Export readable notes",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Paste backup text",
+            "exact": true
+          }
+        },
+        {
+          "fill": {
+            "role": "textbox",
+            "name": "Paste backup text",
+            "exact": true,
+            "value": "{\"format\":\"glass-notes-lab\",\"schemaVersion\":1,\"exportedAt\":\"2026-12-01T12:00:00.000Z\",\"projects\":[{\"id\":\"evidence-import-project\",\"name\":\"Evidence imported project\",\"goal\":\"Synthetic transfer evidence\",\"createdAt\":\"2026-12-01T12:00:00.000Z\",\"updatedAt\":\"2026-12-01T12:00:00.000Z\",\"versions\":[{\"id\":\"evidence-import-version\",\"name\":\"Imported baseline\",\"createdAt\":\"2026-12-01T12:00:00.000Z\",\"updatedAt\":\"2026-12-01T12:00:00.000Z\",\"ingredients\":[{\"id\":\"evidence-lime\",\"name\":\"Lime juice\",\"amount\":\"30\",\"unit\":\"ml\"}],\"method\":\"Stir with ice.\",\"notes\":\"\"}],\"batches\":[]}]}"
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Preview restore",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Evidence imported project"
+        },
+        {
+          "shot": "preview"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Add these projects",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Done"
+        },
+        {
+          "goto": "/lab"
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Evidence imported project",
+            "exact": true
+          }
+        }
+      ],
+      "notes": "Exercises JSON/readable-note export and paste-preview-merge of a synthetic laboratory backup. Native file chooser import is outside capture.mjs step support."
+    },
+    {
+      "name": "topics",
+      "path": "/topics",
+      "steps": [
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Research directory",
+            "exact": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "order-card",
+      "path": "/order?version=negroni-iba",
+      "steps": [
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Negroni",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Show card",
+            "exact": true
+          }
+        },
+        {
+          "wait": 800
+        }
+      ]
+    },
+    {
+      "name": "backup-restore",
+      "path": "/cocktails/negroni?version=negroni-iba",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "Save this recipe",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "button",
+            "name": "Remove from favorites",
+            "exact": true
+          }
+        },
+        {
+          "goto": "/backup"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Export all my data",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "Your backup download has started."
+        },
+        {
+          "waitFor": {
+            "role": "button",
+            "name": "Restore a full backup",
+            "exact": true
+          }
+        }
+      ],
+      "notes": "Captures a synthetic favorite and successful backup export, plus the full restore entry. File selection, restore preview and commit need steps unsupported by capture.mjs; existing core/shopping/taste E2E cover real file restoration."
+    },
+    {
+      "name": "preferences-help",
+      "path": "/my",
+      "steps": [
+        {
+          "click": {
+            "role": "button",
+            "name": "fl oz",
+            "exact": true
+          }
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "Playing",
+            "exact": true
+          }
+        },
+        {
+          "waitFor": {
+            "role": "button",
+            "name": "Paused",
+            "exact": true
+          }
+        },
+        {
+          "wait": 800
+        },
+        {
+          "goto": "/my"
+        },
+        {
+          "waitFor": {
+            "role": "button",
+            "name": "Paused",
+            "exact": true
+          }
+        },
+        {
+          "goto": "/cocktails/negroni?version=negroni-iba"
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Ingredients",
+            "exact": true
+          }
+        },
+        {
+          "expectText": "1.01 fl oz"
+        },
+        {
+          "shot": "units"
+        },
+        {
+          "goto": "/my"
+        },
+        {
+          "waitFor": {
+            "role": "heading",
+            "name": "Data & settings",
+            "exact": true
+          }
+        },
+        {
+          "shot": "settings"
+        },
+        {
+          "goto": "/help"
+        },
+        {
+          "click": {
+            "role": "button",
+            "name": "What is saved, and where?"
+          }
+        },
+        {
+          "wait": 500
+        }
+      ]
+    }
+  ]
+}

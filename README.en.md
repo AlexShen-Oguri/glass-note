@@ -14,6 +14,8 @@ Find a drink for tonight, make it with what you have, and remember what you enjo
 
 The web app has moved to personal GitHub Pages. The previous `glass-notes.pages.dev` site keeps its older version and will receive no further updates. Export a backup on the old site and restore it on the new one; local records do not move between origins.
 
+The [feature map](docs/FEATURE-MAP.md) lists each feature's entry, observable results and test coverage. The [evidence steps](docs/feature-map.evidence.json) reproduce desktop and phone-width screenshots and error reports.
+
 Use it in a desktop or phone browser, or download the Windows or macOS app. No account is needed, and personal records stay on your device.
 
 ## Features

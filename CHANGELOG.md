@@ -4,6 +4,7 @@
 
 - Reveal taste recommendations with a 1.8-second editorial page turn, retaining skip, pause and reduced-motion controls.
 - Move the maintained website to https://alexshen-oguri.github.io/glass-note/. The former Cloudflare Pages site will receive no further updates; move personal records with a backup.
+- Document all user features, their entry points and verification coverage, with reusable desktop and phone-width evidence steps.
 
 ## 1.2.0 (2026-11-29)
 
