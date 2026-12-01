@@ -19,7 +19,7 @@ const nested = (n, left = '{', right = '}') => left.repeat(n) + 'a,b' + right.re
 test('every installed backport is intact, idempotent and rejects changed source or versions', async () => {
   const targets = await verifySecurityPatches(root);
   assert(targets.some(target => target.name === 'braces'));
-  assert.equal(require('node-forge/package.json').version, '1.4.3');
+  assert.equal(require('node-forge/package.json').version, '1.4.4');
   for (const target of targets) {
     const patch = securityPatches.find(patch => patch.name === target.name);
     for (const file of patch.files) {

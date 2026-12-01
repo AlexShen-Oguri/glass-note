@@ -12,7 +12,9 @@
 
 想从使用走向理解代码，可以阅读[中文项目手册](docs/PROJECT-MANUAL.zh-CN.md)：包含功能与技术对照、搜索和推荐原理、数据保存与恢复、代码调用链及学习练习。
 
-[打开网页版](https://glass-notes.pages.dev/) · [下载 Windows / macOS 1.2.0](https://github.com/AlexShen-Oguri/glass-note/releases/tag/v1.2.0)
+[打开网页版](https://alexshen-oguri.github.io/glass-note/) · [下载 Windows / macOS 1.2.0](https://github.com/AlexShen-Oguri/glass-note/releases/tag/v1.2.0)
+
+网页版已迁移到个人 GitHub Pages。原 `glass-notes.pages.dev` 站点保留旧版本，今后不再更新。换网址前请在旧站导出备份，再到新站恢复；本地记录不会随网址迁移。
 
 在电脑或手机浏览器中直接使用，也可以下载 Windows 或 macOS 桌面版。无需注册，个人记录保存在自己的设备上。
 
@@ -33,7 +35,7 @@
 
 ![香气选择页面，展示花香选项和最接近的酒](docs/images/flavours-zh.png)
 
-点击“找一杯适合我的”，最接近的酒的照片过渡到首个推荐，随后显示结果标题和配方。可以直接跳过动效查看结果。推荐保留具体来源版本及匹配理由；展示区域根据结果数量安排单杯、双杯或多列布局。
+点击“找一杯适合我的”，纸色从下向上覆盖问答，在遮挡时切换到真实推荐，再向上揭开；整个换页约 1.8 秒。可以直接跳过动效查看结果。推荐保留具体来源版本及匹配理由；展示区域根据结果数量安排单杯、双杯或多列布局。
 
 ### 看着图片逛酒单，找到确切配方
 

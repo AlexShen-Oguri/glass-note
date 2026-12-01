@@ -7,6 +7,7 @@ export interface GuidedRevealProps {
   activeWindow: boolean;
   locale: Locale;
   onFinish: () => void;
+  onCovered: () => void;
   departure: React.ReactNode;
   children: React.ReactNode;
 }

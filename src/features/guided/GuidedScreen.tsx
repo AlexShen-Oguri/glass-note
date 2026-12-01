@@ -459,7 +459,7 @@ function ChoosingView({
     compact={compact}/>;
   return (
     <View style={[styles.chooseLayout, compact && styles.chooseLayoutCompact,short&&styles.chooseLayoutShort]}>
-      <View style={[styles.questionPane, compact && styles.questionPaneCompact,short&&styles.questionPaneShort]}>
+      <View {...motionData({guidedQuestion: ''})} style={[styles.questionPane, compact && styles.questionPaneCompact,short&&styles.questionPaneShort]}>
         <View style={compact ? styles.progressCompact : undefined}><Progress guided={guided} locale={locale} dispatch={dispatch} compact={compact} /></View>
         <View {...motionData({motionPart: 'title'})}><Heading level={1} accessibilityLiveRegion="polite" style={[styles.questionTitle,{fontSize:Math.min(74,Math.max(47,viewport.width*.045)),lineHeight:Math.min(90,Math.max(57,viewport.width*.055))}, compact && styles.questionTitleCompact,short&&styles.questionTitleShort]}>{t(locale, step.titleKey)}</Heading></View>
         <View {...motionData({motionPart: 'copy'})}>
@@ -619,7 +619,6 @@ export default function GuidedScreen() {
       const inQuestion=guided.phase==='choosing'&&guided.mode!==null;
       const kind=label==='遇见'?'results':inQuestion&&['next','skip','back','review'].includes(action.type)?'step':direction<0?'back':'page';
       if(kind==='results'){
-        scrollRef.current?.scrollTo({y:0,animated:false});
         commitGuided(action);
       }else run(()=>commitGuided(action),{label,direction,kind});
     }else commitGuided(action);
@@ -673,7 +672,7 @@ export default function GuidedScreen() {
   useEffect(()=>{
     const previous=previousPhaseRef.current;
     previousPhaseRef.current=guided.phase;
-    if(previous!==guided.phase&&guided.phase!=='results')scrollRef.current?.scrollTo({y:0,animated:false});
+    if(previous!==guided.phase&&guided.phase==='choosing')scrollRef.current?.scrollTo({y:0,animated:false});
   },[guided.phase]);
 
   useEffect(() => {
@@ -697,6 +696,7 @@ export default function GuidedScreen() {
           (
             <GuidedReveal choosing={choosing} revealing={guided.phase==='revealing'} activeWindow={focused} locale={locale}
               onFinish={()=>dispatchGuided({type:'finish'})}
+              onCovered={()=>scrollRef.current?.scrollTo({y:0,animated:false})}
               departure={<ChoosingView guided={guided} dispatch={dispatchGuided} locale={locale} compact={compact}
                 memorySettings={memorySettings} match={orderedResults[0]} count={rankedResults.length}/>}>
               <ResultsView guided={guided} locale={locale} results={results} baseResultCount={rankedResults.length}

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reveal taste recommendations with a 1.8-second editorial page turn, retaining skip, pause and reduced-motion controls.
+- Move the maintained website to https://alexshen-oguri.github.io/glass-note/. The former Cloudflare Pages site will receive no further updates; move personal records with a backup.
+
 ## 1.2.0 (2026-11-29)
 
 - Open the featured recipe from the daily cover on the home page. All 367 cocktails have new daylight illustrations, and the daily edition draws from 29 reviewed covers.

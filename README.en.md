@@ -10,7 +10,9 @@ Find a drink for tonight, make it with what you have, and remember what you enjo
 
 [Features](#features) · [Get started](#get-started) · [Local data](#local-data-and-backups) · [Development](#development-and-builds) · [Sources and licence](#sources-and-licence)
 
-[Open the website](https://glass-notes.pages.dev/) · [Download Windows / macOS 1.2.0](https://github.com/AlexShen-Oguri/glass-note/releases/tag/v1.2.0)
+[Open the website](https://alexshen-oguri.github.io/glass-note/) · [Download Windows / macOS 1.2.0](https://github.com/AlexShen-Oguri/glass-note/releases/tag/v1.2.0)
+
+The web app has moved to personal GitHub Pages. The previous `glass-notes.pages.dev` site keeps its older version and will receive no further updates. Export a backup on the old site and restore it on the new one; local records do not move between origins.
 
 Use it in a desktop or phone browser, or download the Windows or macOS app. No account is needed, and personal records stay on your device.
 
@@ -31,7 +33,7 @@ If your cupboard is empty, you can add ingredients or choose by taste first. Bef
 
 ![The English aroma selection screen with Floral selected and the closest drink shown](docs/images/flavours-en.png)
 
-Choose **Find my glass** to reveal the recommendations. The preview photo carries into the top result, followed by the results heading and recipes. Skip the motion to read the results immediately. Each suggestion retains its matching source version and reasons; the layout adapts to a single drink, a pair or a larger selection.
+Choose **Find my glass** to reveal the recommendations. A paper sheet covers the questions, swaps to the actual recommendations while covered, and uncovers them in a 1.8-second page turn. Skip the motion to read the results immediately. Each suggestion retains its matching source version and reasons; the layout adapts to a single drink, a pair or a larger selection.
 
 ### Browse a visual catalogue and keep the right version
 

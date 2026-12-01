@@ -9,7 +9,7 @@ async page => {
   page.on('pageerror', error => errors.push(error.message));
   const settle = async () => {
     await page.waitForFunction(() => !document.querySelector('[data-scene-busy="true"]'), undefined, {timeout: 6500});
-    await page.waitForFunction(() => ![...document.querySelectorAll('[data-motion-part],[data-motion-item],[data-motion-transition],[data-guided-photo-flight],[data-guided-match-fade]')]
+    await page.waitForFunction(() => ![...document.querySelectorAll('[data-motion-part],[data-motion-item],[data-motion-transition],[data-guided-page-turn] > *,[data-guided-photo-flight],[data-guided-match-fade]')]
       .some(node => node.style.willChange.includes('transform')), undefined, {timeout: 6500});
     await page.locator('[data-motion-title-departure]').waitFor({state: 'detached'});
     await page.waitForTimeout(100);
@@ -55,13 +55,33 @@ async page => {
       const lines = [...root.querySelectorAll('[data-motion-part="title-line"],[data-motion-title-line]')].filter(visible);
       return (lines.length ? lines : heading ? [heading] : []).map(pose);
     };
+    const guidedTurnPose = () => {
+      const host = document.querySelector('[data-reveal-phase]');
+      const scroller = host?.closest('[data-night-scroll]');
+      const viewport = scroller?.getBoundingClientRect();
+      const clip = document.querySelector('[data-guided-page-turn]');
+      const clipBounds = clip?.getBoundingClientRect();
+      const paper = clip?.firstElementChild;
+      const bounds = paper?.getBoundingClientRect();
+      const results = host?.querySelector('[data-motion-reveal-results]');
+      return {
+        reveal: host?.getAttribute('data-reveal-phase'),
+        scrollTop: scroller?.scrollTop ?? 0,
+        resultsLocked: !results || results.hasAttribute('inert') || results.getAttribute('aria-hidden') === 'true',
+        paper: paper && bounds && clipBounds && viewport ? {...pose(paper),
+          coversScroll: Math.max(bounds.left, clipBounds.left) <= Math.max(0, viewport.left) + 2
+            && Math.min(bounds.right, clipBounds.right) >= Math.min(innerWidth, viewport.right) - 2
+            && Math.max(bounds.top, clipBounds.top) <= Math.max(0, viewport.top) + 2
+            && Math.min(bounds.bottom, clipBounds.bottom) >= Math.min(innerHeight, viewport.bottom) - 2} : null,
+      };
+    };
     // Record the initial rendered style at DOM commit as well as subsequent animation frames.
     const recordCommit = () => {
       const t = performance.now() - start;
       const root = sceneRoot();
       const heading = liveHeading(root);
       const name = heading?.textContent.replace(/\s+/g, '');
-      if (name && commits.at(-1)?.heading !== name) commits.push({heading:name,t,titles:titlePoses(root,heading)});
+      if (name && commits.at(-1)?.heading !== name) commits.push({heading:name,t,titles:titlePoses(root,heading),...guidedTurnPose()});
     };
     const sceneObserver = new MutationObserver(recordCommit);
     sceneObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-hidden','inert']});
@@ -81,14 +101,16 @@ async page => {
       frames.push({t: performance.now() - start, busy: Boolean(document.querySelector('[data-scene-busy="true"]')),
         heading: heading?.textContent.replace(/\s+/g, '') || '', content: pose(content), veil: pose(veil),
         titles: titlePoses(root,heading), menus: menus.map(pose), grid: pose(grid), options: grid?[...grid.children].map(pose):[], departure: pose(departure),
-        reveal:document.querySelector('[data-reveal-phase]')?.dataset.revealPhase,resultsOpacity:results?Number(getComputedStyle(results).opacity):0,
+        ...guidedTurnPose(),resultsOpacity:results?Number(getComputedStyle(results).opacity):0,
         guidedPhoto:rect?{x:rect.left+rect.width/2,y:rect.top+rect.height/2,opacity:Number(getComputedStyle(photo).opacity),
           id:photo.getAttribute('data-guided-photo-flight'),width:rect.width,centerX:innerWidth/2,centerY:innerHeight/2}:null,
-        match,matchFade:fading?Number(getComputedStyle(fading).opacity):null,photoDetails:photoDetails.map(pose),flights:flights(),
+        match,matchVersion:document.querySelector('[data-guided-match-version]')?.getAttribute('data-guided-match-version'),
+        matchFade:fading?Number(getComputedStyle(fading).opacity):null,photoDetails:photoDetails.map(pose),flights:flights(),
         promotedCards: document.querySelectorAll('[data-motion-item][style*="will-change"]').length,
         clones: [...document.body.children].filter(node => node.getAttribute('aria-hidden') === 'true'
           && node.style.position === 'fixed' && !node.hasAttribute('data-motion-photo-relay')
-          && !node.hasAttribute('data-guided-photo-flight') && !node.hasAttribute('data-motion-title-departure') && !node.querySelector('[data-motion-title-departure]')).length});
+          && !node.hasAttribute('data-guided-page-turn') && !node.hasAttribute('data-guided-photo-flight')
+          && !node.hasAttribute('data-motion-title-departure') && !node.querySelector('[data-motion-title-departure]')).length});
       if (running && frames.length < 480) raf = requestAnimationFrame(sample);
     };
     const observer = typeof PerformanceObserver !== 'undefined' ? new PerformanceObserver(list => {
@@ -123,30 +145,35 @@ async page => {
       assert(!await page.locator('[data-motion-photo-relay],[data-motion-photo-gate]').count(),'photo landing retained its overlay or CSS gate');
     }
     if (!animated) {
-      assert(!frames.some(frame => frame.departure||frame.guidedPhoto||frame.matchFade!==null), 'played an outgoing title or photo while motion was disabled');
+      assert(!frames.some(frame => frame.departure||frame.guidedPhoto||frame.paper||frame.matchFade!==null), 'played an outgoing title, paper or photo while motion was disabled');
       assert(!frames.some(frame => frame.titles.some(title => Math.abs(title.y) > 1)
         || frame.menus.some(menu => Math.abs(menu.y) > 1) || frame.grid && Math.abs(frame.grid.x) > 1), 'played a foreground entrance while motion was disabled');
     } else if(kind==='results'){
       const entrance=frames.find(frame=>frame.reveal==='results-enter');
-      assert(entrance&&entrance.t>=3500&&entrance.t<6500,'results did not wait for the complete photo handoff and decoding');
-      assert(!frames.some(frame=>frame.t<3500&&frame.resultsOpacity>.01),'results flashed during photo presentation');
+      const complete=frames.find(frame=>frame.t>=0&&frame.reveal==='complete');
+      const cover=frames.filter(frame=>frame.reveal==='cover');
+      assert(cover.some(frame=>frame.paper),'missing the paper cover before results');
+      assert(entrance&&entrance.t>=650&&entrance.t<1800,'results did not exchange under the approximately .9s paper cover');
+      assert(complete&&complete.t>=1400&&complete.t<3500,'paper turn lost its approximately 1.8s cadence');
+      assert(cover.every(frame=>frame.resultsOpacity<.01&&frame.resultsLocked),'results flashed or became interactive before the paper covered them');
+      assert([...frames,...commits].some(frame=>frame.paper?.coversScroll),'paper did not cover the actual visible scroll area during exchange');
+      const scrollReset=frames.find(frame=>cover[0]?.scrollTop>2&&frame.t>=0&&frame.scrollTop<1);
+      if(scrollReset)assert(scrollReset.t>=650,'guided scroll reset before the paper covered the viewport');
+      assert(!frames.some(frame=>frame.guidedPhoto),'paper turn reintroduced the centred photo flight');
+      const revealed=frames.filter(frame=>frame.reveal==='results-enter');
+      assert(revealed.every(frame=>frame.titles.every(title=>Math.abs(title.y)<1)
+        &&frame.menus.every(menu=>Math.abs(menu.y)<1&&menu.opacity>.98)),
+        'results ran a second rising entrance behind the paper');
       if(menus){
-        const centered=frames.filter(frame=>frame.t>1400&&frame.t<2900&&frame.guidedPhoto);
-        assert(centered.length>10&&centered.every(({guidedPhoto:photo})=>Math.hypot(photo.x-photo.centerX,photo.y-photo.centerY)<2),
-          'photo did not land at viewport centre');
-        const stableWidth=centered.at(-1).guidedPhoto.width;
-        const arrival=frames.find(({guidedPhoto:photo})=>photo&&Math.hypot(photo.x-photo.centerX,photo.y-photo.centerY)<.5
-          &&Math.abs(photo.width-stableWidth)<.5);
-        assert(arrival&&arrival.t>=550&&arrival.t<=1150,'photo lost its spatial relay timing');
+        const preview=frames.find(frame=>frame.match&&frame.matchVersion);
         const destination=await page.locator('[data-guided-result-photo]').first().getAttribute('data-guided-result-photo');
-        assert(centered.every(frame=>frame.guidedPhoto.id===destination),'preview photo did not carry the same leading result');
-        assert(frames.some(frame=>frame.t>3200&&frame.t<3700&&frame.guidedPhoto&&frame.guidedPhoto.opacity<.9),'missing the photo fade before results');
-        assert(frames.some(frame=>frame.reveal==='results-enter'&&frame.menus.some(menu=>menu.y>6&&menu.y<=30&&menu.opacity<.8)),'missing the rising results');
-        assert(await page.locator('[data-guided-result-photo] img').first().evaluate(img=>img.complete&&img.naturalWidth>0),'results landed before the photo decoded');
-      }else assert(!frames.some(frame=>frame.guidedPhoto),'empty results displayed an unrelated photo');
-      assert(frames.some(frame=>frame.reveal==='results-enter'&&frame.titles.some(title=>title.y>9.8&&title.y<=30&&title.opacity<.5)),
-        'results heading did not enter from its masked 28px pose');
-      assert(!await page.locator('[data-guided-photo-flight]').count(),'photo reveal retained its overlay');
+        const href=await page.locator('[data-guided-result-photo]').first().locator('..').getAttribute('href');
+        assert(preview&&preview.match===destination&&new URL(href,base).searchParams.get('version')===preview.matchVersion,
+          'page turn changed the preview cocktail or exact source version');
+        assert(await page.locator('[data-guided-result-photo] img').first().evaluate(img=>img.complete&&img.naturalWidth>0),
+          'completed page turn retained an unloaded leading photo');
+      }
+      assert(!await page.locator('[data-guided-page-turn],[data-guided-photo-flight]').count(),'page turn retained its presentation layer');
     } else if (kind !== 'card') {
       const oldHeading = frames[0].heading;
       const swap = frames.find(frame => frame.heading && frame.heading !== oldHeading);
@@ -306,7 +333,7 @@ async page => {
     if (count === 6) {
       const columns = await cards.evaluateAll(nodes => new Set(nodes.map(node => Math.round(node.getBoundingClientRect().left))).size);
       if (columns !== (width < 700 ? 2 : 3)) throw Error('six results did not use the intended two/three-column layout');
-      // Returning to choices must allow a second real photo presentation.
+      // Returning to choices must allow a second complete paper turn.
       await page.getByRole('button', {name: '调整我的选择', exact: true}).click(); await settle();
       await begin();
       await page.getByRole('button', {name: '找一杯适合我的 →', exact: true}).click();
@@ -333,14 +360,14 @@ async page => {
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('glass-notes.preferences') || '{}').motionPaused === false);
   await startGuided(); await continueQuestions();
   await page.getByRole('button', {name: '找一杯适合我的 →', exact: true}).click();
-  await page.locator('[data-guided-photo-flight]').waitFor();
+  await page.locator('[data-guided-page-turn]').waitFor();
   await page.getByRole('button', {name: '暂停动效', exact: true}).click();
-  await page.locator('[data-guided-photo-flight]').waitFor({state:'detached'});
+  await page.locator('[data-guided-page-turn]').waitFor({state:'detached'});
   await page.getByRole('heading', {name:'为你找到的酒',exact:true}).waitFor();
-  if(await page.locator('[data-motion-reveal-results]').getAttribute('inert')!==null)throw Error('paused photo reveal left results inert');
+  if(await page.locator('[data-motion-reveal-results]').getAttribute('inert')!==null)throw Error('paused paper turn left results inert');
   await page.getByRole('button', {name: '继续动效', exact: true}).click();
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('glass-notes.preferences') || '{}').motionPaused === false);
-  checks.push({name:'photo-pause-resume-and-cleanup'});
+  checks.push({name:'paper-pause-resume-and-cleanup'});
 
   await startGuided(); await begin();
   await page.getByRole('button', {name: '继续 →', exact: true}).dblclick({delay: 40});

@@ -1,5 +1,7 @@
 # Hosting Glass Notes
 
+The maintained website is [Glass Notes on GitHub Pages](https://alexshen-oguri.github.io/glass-note/). The former `glass-notes.pages.dev` deployment is retired and will receive no further updates. Users moving to the new origin must export a backup on the old site and restore it on the new one.
+
 The website is a static export. It needs no database, application API, account service or server-side secrets. The default export targets the root of a dedicated domain or subdomain. The GitHub Pages build uses the project path described below.
 
 ## Build an upload bundle
@@ -34,7 +36,7 @@ Upload only the contents of `site/` as the web root. Never expose the repository
 
 The default HTML currently requests no search-engine indexing while this candidate is under review. Remove that restriction only when the public release is approved.
 
-## Cloudflare Pages
+## Cloudflare Pages (archived deployment)
 
 Wrangler skips directories named `node_modules`, including the public icons exported by Expo under `assets/node_modules/`. Prepare a separate upload directory before deploying:
 
@@ -50,7 +52,7 @@ With the official Wrangler CLI installed and logged into the account containing 
 wrangler pages deploy <prepared-site-path> --project-name glass-notes --branch main
 ```
 
-Use the existing project's production branch and domain. Verify public HTML and bundle hashes, recipe routes, dependency icons and missing-file 404 responses after deployment. Publishing the website does not update desktop installations or move personal browser data.
+These instructions document the archived deployment; routine releases now use GitHub Pages. Verify public HTML and bundle hashes, recipe routes, dependency icons and missing-file 404 responses after deployment. Publishing the website does not update desktop installations or move personal browser data.
 
 ## GitHub Pages
 

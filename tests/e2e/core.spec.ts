@@ -1,5 +1,6 @@
 import {test, expect, type Browser, type Page} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
+import {t} from '../../src/i18n/ui';
 
 async function logGpu(browser: Browser, mode: string) {
   const session = await browser.newBrowserCDPSession();
@@ -23,8 +24,8 @@ test.beforeAll(async ({browser}) => {
 
 // Every test uses a fresh browser context, real UI and origin-local storage.
 // Never contact catalogue source sites or use a person's browser profile.
-test.beforeEach(async ({context}) => {
-  await context.route('**/*', route => new URL(route.request().url()).origin === 'http://127.0.0.1:4176'
+test.beforeEach(async ({context, baseURL}) => {
+  await context.route('**/*', route => new URL(route.request().url()).origin === new URL(baseURL!).origin
     ? route.continue() : route.abort());
 });
 
@@ -36,6 +37,160 @@ async function fillRecipe(page: Page, title: string) {
   await page.getByRole('textbox', {name: 'Method, one step per line', exact: true}).fill('Stir with ice.\nServe cold.');
   await page.getByRole('textbox', {name: 'Notes', exact: true}).fill('Browser acceptance record');
 }
+
+async function lastGuidedQuestion(page: Page) {
+  await page.goto('/customize');
+  await page.getByRole('button', {name: /01.*Have a drink/}).click();
+  await expect(page.getByTestId('guided-match')).toBeVisible();
+  await page.getByRole('button', {name: /^Citrus/}).click();
+  for (const heading of ['guidedTastesTitle', 'guidedStrengthTitle', 'guidedApproachTitle'] as const) {
+    // A normal-length press also respects the existing 130ms navigation guard
+    // when reduced motion makes the preceding step complete immediately.
+    await page.getByRole('button', {name: t('en', 'guidedNext') + ' →', exact: true}).click({delay: 150});
+    await expect(page.getByRole('heading', {name: t('en', heading), exact: true})).toBeVisible();
+    await expect(page.locator('[data-motion-part="title-line"]:visible')).toHaveCSS('opacity', '1');
+  }
+  return page.getByTestId('guided-step-actions').getByRole('button').last();
+}
+
+type GuidedTurnSample = {
+  phase: string | null;
+  elapsed: number;
+  scrollTop: number;
+  paper: boolean;
+  resultsLocked: boolean;
+};
+
+async function recordGuidedTurn(page: Page) {
+  await page.getByTestId('guided-step-actions').getByRole('button').last().evaluate(button => {
+    const host = button.closest('[data-reveal-phase]')!;
+    const scroller = host.closest('[data-night-scroll]')!;
+    const samples: GuidedTurnSample[] = [];
+    Reflect.set(window, '__glassNotesGuidedTurn', samples);
+    let started: number | undefined;
+    const record = () => {
+      if (started === undefined) return;
+      const results = host.querySelector('[data-motion-reveal-results]');
+      samples.push({
+        phase: host.getAttribute('data-reveal-phase'),
+        elapsed: performance.now() - started,
+        scrollTop: scroller.scrollTop,
+        paper: Boolean(document.querySelector('[data-guided-page-turn]')),
+        resultsLocked: !results || results.getAttribute('aria-hidden') === 'true' || results.hasAttribute('inert'),
+      });
+      if (host.getAttribute('data-reveal-phase') === 'complete') {
+        observer.disconnect();
+        scroller.removeEventListener('scroll', record);
+      }
+    };
+    const observer = new MutationObserver(record);
+    observer.observe(host, {childList: true, subtree: true, attributes: true,
+      attributeFilter: ['data-reveal-phase', 'inert', 'aria-hidden']});
+    scroller.addEventListener('scroll', record);
+    button.addEventListener('click', () => {started = performance.now();record();}, {capture: true, once: true});
+  });
+}
+
+async function guidedTurnSamples(page: Page) {
+  return page.evaluate(() => Reflect.get(window, '__glassNotesGuidedTurn') as GuidedTurnSample[]);
+}
+
+test('guided paper turn preserves the exact preview and reveals results in the approved cadence', async ({page}) => {
+  const reveal = await lastGuidedQuestion(page);
+  const match = page.locator('[data-guided-match-photo]');
+  const cocktailId = await match.getAttribute('data-guided-match-photo');
+  const versionId = await match.getAttribute('data-guided-match-version');
+  await recordGuidedTurn(page);
+  await reveal.click();
+  await expect(page.locator('[data-reveal-phase="cover"]')).toBeVisible();
+  await expect(page.locator('[data-guided-page-turn]')).toBeVisible();
+  // The moving paper stays inside the scroll viewport, clear of both navigation bars.
+  await expect(page.locator('[data-guided-page-turn]')).toHaveCSS('overflow', 'hidden');
+  await expect(page.locator('[data-motion-reveal-results]')).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('[data-guided-photo-flight],canvas')).toHaveCount(0);
+  await expect(page.locator('[data-reveal-phase="complete"]')).toBeVisible({timeout: 8500});
+  await expect(page.locator('[data-guided-page-turn],[data-guided-photo-flight]')).toHaveCount(0);
+  const photo = page.locator('[data-guided-result-photo]');
+  await expect(photo).toHaveAttribute('data-guided-result-photo', cocktailId!);
+  await expect(photo.locator('..')).toHaveAttribute('href', new RegExp('version=' + versionId));
+  await expect(page.locator('[data-motion-reveal-results]')).not.toHaveAttribute('aria-hidden', 'true');
+  const samples = await guidedTurnSamples(page);
+  expect(samples.some(sample => sample.phase === 'cover' && sample.resultsLocked)).toBe(true);
+  expect(samples.some(sample => sample.phase === 'results-enter' && sample.paper && !sample.resultsLocked)).toBe(true);
+  const completed = samples.find(sample => sample.phase === 'complete')!;
+  expect(completed.elapsed).toBeGreaterThan(1400);
+  expect(completed.elapsed).toBeLessThan(3500);
+  await photo.locator('..').click();
+  await expect(page).toHaveURL(new RegExp('/cocktails/' + cocktailId + '\\?version=' + versionId));
+  await page.goBack();
+  await expect(page.locator('[data-reveal-phase="complete"]')).toBeVisible();
+  await expect(page.getByTestId('guided-reveal-stage')).toHaveCount(0);
+});
+
+test('guided paper turn hides the final-question scroll reset and can be edited and replayed', async ({page}) => {
+  await page.setViewportSize({...page.viewportSize()!, height: 480});
+  const reveal = await lastGuidedQuestion(page);
+  await reveal.scrollIntoViewIfNeeded();
+  const scroller = page.locator('[data-night-scroll]').last();
+  const before = await scroller.evaluate(node => node.scrollTop);
+  expect(before).toBeGreaterThan(20);
+  await recordGuidedTurn(page);
+  await reveal.click();
+  await expect(page.locator('[data-reveal-phase="complete"]')).toBeVisible({timeout: 8500});
+  const samples = await guidedTurnSamples(page);
+  const covered = samples.find(sample => sample.phase === 'cover')!;
+  expect(Math.abs(covered.scrollTop - before)).toBeLessThan(2);
+  const reset = samples.find(sample => sample.scrollTop < 1)!;
+  expect(reset.elapsed).toBeGreaterThan(200);
+  expect(reset.paper).toBe(true);
+  await expect.poll(() => scroller.evaluate(node => node.scrollTop)).toBe(0);
+  await page.getByRole('button', {name: t('en', 'guidedEdit'), exact: true}).click();
+  await expect(page.getByRole('heading', {name: t('en', 'guidedApproachTitle'), exact: true})).toBeVisible();
+  await expect(page.locator('[data-motion-part="title-line"]:visible')).toHaveCSS('opacity', '1');
+  await reveal.click();
+  await expect(page.locator('[data-reveal-phase="cover"]')).toBeVisible();
+  await page.getByTestId('guided-reveal-stage').click();
+  await expect(page.locator('[data-reveal-phase="complete"]')).toBeVisible();
+  await expect(page.locator('[data-guided-page-turn],[data-guided-photo-flight]')).toHaveCount(0);
+  await expect(page.locator('[data-motion-reveal-results] [data-motion-item]')).toHaveCount(6);
+});
+
+test('guided paper turn settles when paused, resized, or reduced motion is requested', async ({page}) => {
+  const reveal = await lastGuidedQuestion(page);
+  for (const interrupt of ['pause', 'resize', 'reduced'] as const) {
+    await reveal.click();
+    await expect(page.locator('[data-reveal-phase="cover"]')).toBeVisible();
+    if (interrupt === 'pause') await page.getByRole('button', {name: t('en', 'pause'), exact: true}).click();
+    if (interrupt === 'resize') {
+      const viewport = page.viewportSize()!;
+      await page.setViewportSize({...viewport, width: viewport.width - 1});
+    }
+    if (interrupt === 'reduced') await page.emulateMedia({reducedMotion: 'reduce'});
+    await expect(page.locator('[data-reveal-phase="complete"]')).toBeVisible();
+    await expect(page.locator('[data-guided-page-turn],[data-guided-photo-flight]')).toHaveCount(0);
+    await expect(page.getByTestId('guided-reveal-stage')).toHaveCount(0);
+    await expect(page.locator('[data-motion-reveal-results]')).not.toHaveAttribute('aria-hidden', 'true');
+    await expect(page.locator('[data-motion-reveal-results] [data-motion-item]')).toHaveCount(6);
+    if (interrupt !== 'reduced') {
+      if (interrupt === 'pause') await page.getByRole('button', {name: t('en', 'resume'), exact: true}).click();
+      await page.getByRole('button', {name: t('en', 'guidedEdit'), exact: true}).click();
+      await expect(page.getByRole('heading', {name: t('en', 'guidedApproachTitle'), exact: true})).toBeVisible();
+      await expect(page.locator('[data-motion-part="title-line"]:visible')).toHaveCSS('opacity', '1');
+    }
+  }
+});
+
+test('guided reduced-motion results stay usable without creating a paper layer', async ({page}) => {
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  const reveal = await lastGuidedQuestion(page);
+  await reveal.click();
+  await expect(page.locator('[data-reveal-phase="complete"]')).toBeVisible();
+  await expect(page.locator('[data-guided-page-turn],[data-guided-photo-flight],canvas')).toHaveCount(0);
+  await expect(page.getByTestId('guided-reveal-stage')).toHaveCount(0);
+  await expect(page.locator('[data-motion-reveal-results] [data-motion-item]')).toHaveCount(6);
+  await page.locator('a:has([data-guided-result-photo])').click({delay: 150});
+  await expect(page).toHaveURL(/\/cocktails\/.*[?&]version=/);
+});
 
 test('no product route creates a canvas during navigation or a guided reveal', async ({page}) => {
   await page.addInitScript(() => {
@@ -86,7 +241,7 @@ test('no product route creates a canvas during navigation or a guided reveal', a
   await assertNoCanvas();
 });
 
-test('recipe persists across reload and survives a real backup download and restore', async ({page, browser}) => {
+test('recipe persists across reload and survives a real backup download and restore', async ({page, browser, baseURL}) => {
   const startedAt = Date.now();
   const checkpoint = (stage: string) => console.info(`[backup-flow:${test.info().project.name}] +${Date.now() - startedAt}ms ${stage}`);
   checkpoint('create recipe');
@@ -122,14 +277,14 @@ test('recipe persists across reload and survives a real backup download and rest
   const exportedPhoto = JSON.stringify(backup.sections.privateRecipes).match(/data:image\/jpeg;base64,[A-Za-z0-9+/=]+/)?.[0];
   expect(exportedPhoto).toBeDefined();
   checkpoint('backup downloaded and parsed');
-  const empty = await browser.newContext({locale: 'en-US', viewport: page.viewportSize() ?? undefined});
-  await empty.route('**/*', route => new URL(route.request().url()).origin === 'http://127.0.0.1:4176' ? route.continue() : route.abort());
+  const empty = await browser.newContext({locale: 'en-US', viewport: page.viewportSize() ?? undefined, baseURL});
+  await empty.route('**/*', route => new URL(route.request().url()).origin === new URL(baseURL!).origin ? route.continue() : route.abort());
   try {
     const restored = await empty.newPage();
-    await restored.goto('http://127.0.0.1:4176/my-recipes');
+    await restored.goto('/my-recipes');
     await expect(restored.getByRole('link', {name: 'Acceptance Lime', exact: true})).toHaveCount(0);
     checkpoint('fresh profile is empty');
-    await restored.goto('http://127.0.0.1:4176/backup');
+    await restored.goto('/backup');
     const chooser = restored.waitForEvent('filechooser');
     await restored.getByRole('button', {name: 'Restore a full backup', exact: true}).click();
     await (await chooser).setFiles(file!);
@@ -138,7 +293,7 @@ test('recipe persists across reload and survives a real backup download and rest
     await restored.getByRole('button', {name: 'Merge selected data', exact: true}).click();
     await expect(restored.getByText('Your data has been restored.', {exact: true})).toBeVisible();
     checkpoint('restore committed');
-    await restored.goto('http://127.0.0.1:4176/my-recipes');
+    await restored.goto('/my-recipes');
     await restored.getByRole('link', {name: 'Acceptance Lime', exact: true}).click();
     await expect(restored.getByRole('heading', {name: 'Acceptance Lime', exact: true})).toBeVisible();
     await expect(restored.getByText('Browser acceptance record', {exact: true})).toBeVisible();
